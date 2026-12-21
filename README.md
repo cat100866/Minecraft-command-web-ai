@@ -5,6 +5,8 @@
 一个纯静态的 Minecraft Java 版指令生成网站：**先选版本 → 再选指令 → 只填数值 → 复制指令**。
 包含 36 个版本档案、105 个正式版、108 个指令与工具入口，所有选择器都内置完整注册表，支持中文名 / 英文名 / 英文 ID 搜索与滑动选择；可选接入 AI 对话生成指令，也可选启动本地服务端做真实语法验证。
 
+**语言**：站内顶栏的 `EN / 中文` 按钮可一键切换界面语言（选择保存在浏览器 `localStorage` 的 `mcgen.lang.v1`）；英文模式下注册表选择器以英文名为主、中文名为副，AI 助手也会用英文回答。本 README 在下方提供完整英文版（[English version](#english-version)）。
+
 ---
 
 ## 一、快速开始
@@ -25,7 +27,7 @@ python3 -m http.server 8788 --bind 127.0.0.1
 
 ```
 index.html              页面骨架、顶栏、datalist（槽位 / 对话目标）、脚本加载顺序
-css/app.css             全部样式：深色翡翠主题、像素图标、响应式（1280 / 1120 / 980 / 760 / 420）
+css/app.css             全部样式：深色翡翠主题、像素图标、响应式（1280 / 1120 / 980 / 760 / 480 / 420）
 config.json             默认配置（AI 接口与验证服务地址），可在部署时改写
 js/
   data.js               26.4.1 官方数据生成的注册表（物品 1686、方块 1311 及 903 种方块状态、
@@ -39,6 +41,8 @@ js/
   forms-a…f.js          64 个表单型指令（含 itemmodel / book / sign / drop / selector 五个工具）
   picker.js             全局滑动选择器（搜索、键盘上下键、触屏适配、分块渲染）
   wizard.js             命令树向导（面包屑、子指令按钮、参数卡片、实时预览）
+  i18n-dict.js          英文词典（中文源文案 → English，约 1500 条）与版本代号映射
+  i18n.js               双语引擎：词典 + 动态句式规则 + DOM 翻译与语言切换
   app.js                路由、首页、生成器、AI 对话、设置弹窗、服务端验证
 server/
   validator.py          可选：本地服务端语法验证器（Python 标准库，驱动真实 26.4.1 服务端）
@@ -150,9 +154,9 @@ cpolar http 8790
 
 - 请求：`POST {baseUrl}/chat/completions`，`Authorization: Bearer <apiKey>`（密钥留空时不发送该头），`stream: false`，90 秒超时，附带最近 10 条对话上下文。
 - Base URL 支持绝对地址，也支持同源相对路径（如 `/ai`，配合 `local_hub.py` 使用）。
-- 系统提示词由 `buildSystemPrompt(release)` 按**对话面板所选的目标版本**动态生成：写明版本号、该版本可用的顶层指令列表，以及按版本分段语法要点（旧版数字 ID / 1.13–1.20.4 的 NBT / 1.20.5+ 数据组件 / 1.21.2 属性列表 / 1.21.4 模型映射 / 1.21.5+ `click_event` / 1.21.11+ snake_case / 26.x 新语法），要求模型只输出完整、无占位符的 `/…` 指令。
+- 系统提示词由 `buildSystemPrompt(release)` 按**对话面板所选的目标版本**动态生成：写明版本号、该版本可用的顶层指令列表，以及按版本分段语法要点（旧版数字 ID / 1.13–1.20.4 的 NBT / 1.20.5+ 数据组件 / 1.21.2 属性列表 / 1.21.4 模型映射 / 1.21.5+ `click_event` / 1.21.11+ snake_case / 26.x 新语法），要求模型只输出完整、无占位符的 `/…` 指令；界面语言为 English 时，还会要求先用英文写思路说明、再给出指令，指令本身与代码块保持原样不翻译。
 - 回复渲染：代码块一键「复制」，或「在生成器中打开」（仅当首行指令存在于该版本时显示，会直接跳到对应版本的生成器并定位到该指令）。
-- 失败时给出中文原因（超时 / 跨域 / 非 JSON / 401 / 网关 502 等）与「重试」按钮；网络层失败时会说明可能是 CORS、服务未启动或 `127.0.0.1` 指向错误。
+- 失败时给出对应语言的失败原因（超时 / 跨域 / 非 JSON / 401 / 网关 502 等）与「重试」按钮；网络层失败时会说明可能是 CORS、服务未启动或 `127.0.0.1` 指向错误。
 - **跨域提醒**：浏览器直连要求接口允许 CORS。本地 AI 及不允许浏览器跨域的服务商，请用 `server/local_hub.py`（或自建反向代理）转发，并把 Base URL 指向代理地址（`/ai`）。
 
 ---
@@ -232,6 +236,7 @@ cpolar http 8790
 - 1.13–1.16.5 的属性修饰 NBT、1.20.5+ 的自定义组件等高级内容提供了「自定义 NBT / 组件（高级）」输入框，可完全覆盖自动生成的结果。
 - 验证服务只支持 26.4.1，且需要本机 java 与官方服务端 jar（见 `server/README.md`）。
 - AI 助手为可选项，生成结果受模型能力影响，建议用「验证语法」或进游戏再确认一次。本地 AI（如 `127.0.0.1:7863`）连不上多为 CORS / 混合内容 / `127.0.0.1` 指向问题，见第四节「本地 AI 接入与排查」，用 `server/local_hub.py` 同源接入即可。
+- 英文界面采用「DOM 层翻译 + 词典 / 规则」实现：文本来自 `js/i18n-dict.js` 与 `js/i18n.js`，新增中文文案时需同步补充英文词条；命令本身、物品 ID、NBT / SNBT 与代码块始终保持原样不翻译。极少数运行时拼接的长句可能仍夹杂中文，欢迎反馈。
 
 ---
 
@@ -241,3 +246,265 @@ cpolar http 8790
 - 新增表单型指令：在任一 `forms-*.js` 里调用 `MC.defCmd({ id, cat, icon, name, usage, desc, render(pid), afterRender?, build(pid) })`；`build` 通过 `val('字段名')` 读取表单值并返回指令字符串。所有表单在 `pid` 变化时会整体重绘，因此版本分支只需判断 `V.atLeast(pid, 'x.y')` / `V.isLegacy(pid)`。
 - 命令树向导无需逐个编写：只要 `command-tree.js` 中存在该指令的节点，`MC.installTreeCommands()` 会自动为它挂上向导。
 - 默认配置：编辑 `config.json`；浏览器里保存过的设置（`localStorage`）优先于 `config.json`，可在设置弹窗里「恢复默认」。
+- 新增界面文案与英文：在 `js/i18n-dict.js` 的 `MC.i18nEn` 中按「中文原文 → English」补词条；带动态数字 / 版本的句式写在 `js/i18n.js` 的 `RULES` 里。避免翻译的节点加 `data-no-i18n`（或类名 `no-i18n`）；版本代号映射写在 `MC.i18nCodenames`。
+
+---
+<a id="english-version"></a>
+
+# MC Command Studio · Minecraft Java Edition Command Generator (1.0 → 26.4.1)
+
+This repository is fully AI-managed.
+
+A purely static Minecraft Java Edition command generator website: **pick a version → pick a command → fill in values → copy the command**.
+It covers 36 version profiles, 105 releases and 108 command & tool entries. Every picker ships with the full registry and supports search by English name, Chinese name or ID alongside a swipe-friendly list. Optionally connect an OpenAI-compatible AI assistant to generate commands from plain language, and optionally run a local server to validate syntax against the real vanilla server.
+
+**Languages**: the `EN / 中文` button in the top bar switches the interface language (saved in `localStorage` under `mcgen.lang.v1`). In English mode the registry pickers show English names first with Chinese subtitles, and the AI assistant answers in English. The Chinese original of this README is at the top of this file.
+
+---
+
+## 1. Quick start
+
+The site is purely static — **no build step**. Serve the folder with any static file server:
+
+```bash
+cd /workspace
+python3 -m http.server 8788 --bind 127.0.0.1
+# then open http://127.0.0.1:8788/ in a browser
+```
+
+> It must be opened over HTTP (`file://` blocks `fetch('config.json')` and the clipboard API).
+
+To deploy on Nginx / GitHub Pages / object storage, upload `index.html`, `css/`, `js/` and `config.json` (`server/` is optional, see below).
+
+### Project layout
+
+```
+index.html              Page skeleton, top bar, datalists (slots / dialog targets), script order
+css/app.css             All styles: dark emerald theme, pixel icons, responsive (1280 / 1120 / 980 / 760 / 480 / 420)
+config.json             Default settings (AI endpoint and validator URL), editable per deployment
+js/
+  data.js               Registry generated from 26.4.1 official data (1,686 items, 1,311 blocks and
+                        903 block states, 163 entities, 41 effects, 43 enchantments, 40 attributes,
+                        48 potions, 128 particles, 68 biomes, 51 damage types, 52 structures,
+                        2,049 sounds, 59 gamerules)
+  command-tree.js       Brigadier command tree exported from the 26.4.1 server (used by 44 wizard commands)
+  versions.js           36 version profiles, 105 releases, command availability tables (CMD_SINCE / CMD_REMOVED)
+  gamerules.js          Gamerule names per version (camelCase before 1.21.11, snake_case afterwards)
+  commands.js           Command order, aliases, shared builders for JSON text / SNBT / colors / enchantments
+  desc.js               Chinese-name mapping, procedural 16×16 pixel icons and line icons
+  forms-a…f.js          64 form-based commands (including 5 tools: itemmodel / book / sign / drop / selector)
+  picker.js             Global swipe picker (search, keyboard navigation, touch support, chunked rendering)
+  wizard.js             Command-tree wizard (breadcrumbs, sub-command buttons, argument cards, live preview)
+  i18n-dict.js          English dictionary (Chinese source → English, ~1,500 entries) and version codenames
+  i18n.js               Bilingual engine: dictionary + dynamic sentence rules + DOM translation and switching
+  app.js                Routing, home, generator, AI chat, settings modal, server-side validation
+server/
+  validator.py          Optional: local syntax validator (Python stdlib, drives a real 26.4.1 server)
+  local_hub.py          Optional: all-in-one local gateway (hosts the site, reverse-proxies /ai, proxies /validate)
+  README.md             Validator deployment and limitations
+```
+
+---
+
+## 2. Version model (Java Edition)
+
+- Range: **1.0 (the first Java Edition release) → 26.4.1 (current latest)**, 36 profiles in total.
+- Each profile represents a span in which the command system did not change (e.g. `1.20.3` covers 1.20.3–1.20.4, `legacy-1.8` covers 1.8–1.8.9); every release inside a span can be picked directly from its profile.
+- Whenever commands change between releases, a new profile is opened:
+
+| Era | Profiles | Key changes (examples) |
+| --- | --- | --- |
+| legacy-1.0 → legacy-1.12 | 1.0–1.2.5, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.11, 1.12 | Numeric item IDs, `/give … count data {NBT}`, `/execute @p x y z`, `Text1..Text4` signs, numeric enchantment IDs |
+| 1.13 → 1.20.4 | 1.13, 1.13.1, 1.14, 1.15, 1.16, 1.17, 1.18, 1.18.2, 1.19, 1.19.3, 1.19.4, 1.20, 1.20.2, 1.20.3 | Flattening, NBT right after the item (`item{NBT}`), `execute … run`, new commands such as `item` / `loot` / `place` / `fillbiome` / `ride` |
+| 1.20.5 → 1.21.4 | 1.20.5, 1.21, 1.21.2, 1.21.4 | Data components `item[...]`, `attribute_modifiers` lists, attribute IDs without the `generic.` prefix, `custom_model_data` float/string map, `item_model` |
+| 1.21.5 → 1.21.11 | 1.21.5, 1.21.6, 1.21.9, 1.21.11 | `click_event:{action,command}`, **structured text components inside NBT/SNBT** (`custom_name={text:…}`, `pages:[{text:…}]`), dialog / waypoint / fetchprofile / stopwatch commands, snake_case gamerules |
+| 26.x | 26.1, 26.2, 26.3, 26.4 | `/swing`, world clock, `/unpublish`, `/compute`, `/posteffect`, `/item` slot source; **5 attributes added in 26.2** (`air_drag_modifier`, `bounciness`, `friction_modifier`, `name_tag_distance`, `below_name_distance`). The attribute picker is filtered per version (32 in 1.21.2–1.21.5, 35 in 1.21.6–26.1, 40 in 26.2+) |
+
+Once you pick a profile and a release on the home page you enter that release's generator, and **the command list, form fields and generated syntax all switch to that version** (e.g. 1.12.2 `/give`, 1.20.4 NBT syntax and 1.21.11 snake_case gamerules are never mixed).
+
+---
+
+## 3. Command coverage (108 entries)
+
+- **59 dedicated forms**: `give / setblock / fill / clone / summon / effect / enchant / attribute / clear / experience / gamemode / difficulty / teleport / spawnpoint / setworldspawn / damage / ride / rotate / spreadplayers / tag / item / data / execute / loot / random / tick / schedule / function / return / title / tellraw / particle / playsound / stopsound / time / weather / gamerule / locate / locatebiome / placefeature / place / fillbiome / replaceitem / waypoint / dialog / stopwatch / swing / fetchprofile / toggledownfall / achievement / blockdata / entitydata / testfor / testforblock / testforblocks / stats / selector …`
+- **5 tool forms**: `itemmodel` (item models), `book` (written books and **command books**: pages split by `---`, each page is text or carries a button bound to a `run_command` click event executed as the clicker), `sign` (commands embedded in signs, as `/setblock` or `/give`), `drop` (loot drops), `selector` (target selectors copied as a snippet or embedded elsewhere).
+- **44 command-tree wizards**: `forceload / advancement / ban / ban-ip / banlist / bossbar / compute / datapack / debug / deop / help / jfr / kick / kill / list / me / msg / tell / op / pardon / pardon-ip / perf / posteffect / publish / recipe / reload / save-all / save-off / save-on / say / scoreboard / seed / setidletimeout / spectate / stop / team / teammsg / test / transfer / trigger / unpublish / version / whitelist / worldborder`. Wizards walk the official Brigadier command tree step by step (sub-command buttons, argument cards, breadcrumb back), choosing an appropriate control per argument type (registry picker, entity selector, coordinates, enum dropdown, etc.).
+
+### Pickers (swipe + search)
+
+- Every registry argument shares one bottom-sheet picker: a **swipe list** (80 rows per batch, auto-loading when scrolled to the end) plus a **search box**.
+- Search matches **Chinese name, English name and ID**, including fuzzy matches after stripping `minecraft:`, underscores and spaces; `↑ / ↓ / Enter / Esc` work from the keyboard, and swiping on touch devices never selects by accident.
+- **Item, block and potion pickers are filtered by the selected version**: for instance, 1.21.5 only lists entries that existed in 1.21.5, so the 1.21.9 "The Copper Age" copper bars, chest, chain, tools and shelf do not appear until you switch to 1.21.9 or later. Entries added after 1.14 carry an "added in" tag (e.g. `1.21.9+`); baseline entries from 1.14 or earlier carry none.
+- The attribute picker is filtered the same way (32 in 1.21.2–1.21.5, 35 in 1.21.6–26.1, 40 in 26.2+); entities, sounds, particles, enchantments, biomes, structures, damage types and dialog targets are all built in. Entity arguments in wizards also offer `@s / @p / @a / @e` quick buttons alongside free input.
+
+---
+
+## 4. AI Command Assistant (optional)
+
+The "AI Command Assistant" at the bottom of the home page unlocks after configuring an API.
+
+### Configuration
+
+1. Open **API Settings** in the top-right corner (or the "API Settings" button in the chat panel).
+2. Enter **Base URL** (OpenAI-compatible, e.g. `https://api.openai.com/v1`, DeepSeek, Qwen, Moonshot, or the `/v1` address of a local Ollama / vLLM), **model name** and **API key**, enable "Enable AI chat", and optionally click "Test Connection" (`GET {baseUrl}/models`).
+3. "Save Settings" — settings are stored only in your browser's `localStorage` (key `mcgen.settings.v1`) and never uploaded anywhere. `config.json` only holds defaults (pre-fill a Base URL and model name there if you like; never put a key in the file).
+4. **Test connection diagnostics**: a successful `GET {baseUrl}/models` reports the number of models; `404` retries `{baseUrl}/v1/models` and completes the Base URL for you; `401/403` points at the key; a network-level failure triggers an extra `no-cors` probe to distinguish **"service reachable but blocked by CORS"** from **"request never reached the service"**, each with tailored advice. Local endpoints (`127.0.0.1`, LAN IPs or the `/ai` gateway) may leave the API key blank.
+
+### Local AI troubleshooting (CORS / mixed content / 127.0.0.1)
+
+> **Symptom**: "Test Connection" says `Failed to fetch`, and the request shows status **0** in DevTools → Network with only a dozen milliseconds and no response body. The request was blocked at the network layer — **it is not a key or parameter problem** (a wrong key returns 401, a wrong path returns 404).
+
+| Cause | Explanation |
+| --- | --- |
+| ① The local API sends no CORS headers | Local services (Ollama / LM Studio / home gateways / in-app services) usually do not return `Access-Control-Allow-Origin`; with an `Authorization` header the browser sends an `OPTIONS` preflight first, and a failed preflight also shows status 0. |
+| ② Mixed content / embedded WebView | If the page is served over `https://` (a library link) or inside an app WebView, requests to `http://127.0.0.1` count as mixed content and are blocked (Android WebView forbids cleartext HTTP subresources by default). |
+| ③ `127.0.0.1` means the wrong device | `127.0.0.1` always refers to the device showing the page. On a phone, `127.0.0.1:7863` reaches the phone itself, not the computer running the AI service. |
+
+If the local service has its own CORS switch you can use it directly: restart Ollama with `OLLAMA_ORIGINS=*`, enable CORS / LAN access in LM Studio's server settings, or make another gateway return `Access-Control-Allow-Origin` and allow the `Authorization` request header. Otherwise use the same-origin gateway below.
+
+**Recommended fix: the same-origin gateway `server/local_hub.py`** (Python standard library only; one process hosts the site, proxies `/ai/*` to the local AI with CORS headers and OPTIONS preflight, and proxies `/validate` to the validator):
+
+```bash
+# Run on the computer hosting the AI service (example: local AI at 127.0.0.1:7863/v1)
+python3 server/local_hub.py --upstream http://127.0.0.1:7863/v1 --port 8790
+```
+
+On startup it prints the loopback and LAN addresses and the upstream reachability probe. Then:
+
+- Open `http://127.0.0.1:8790/` on the computer, or `http://<lan-ip>:8790/` on a phone on the same Wi-Fi (site and AI share an origin — no CORS or mixed-content issues at all);
+- In API Settings set Base URL to **`/ai`**, enter the model name your local service uses, and leave the API key blank when the service does not need one (for services that do, enter their key, e.g. the `sk-…` given by the app);
+- When the upstream lacks `/v1` (`--upstream http://127.0.0.1:7863`), the test gets a 404 and completes the URL to `/ai/v1` automatically;
+- When the upstream is down, the page shows the gateway's `HTTP 502: local gateway cannot reach upstream … Connection refused` instead of an opaque `Failed to fetch`;
+- The validator can be proxied the same way: set the validator URL to `/validate` (defaults to proxying `http://127.0.0.1:8765/validate`; change it with `--validator` or leave it blank to disable).
+
+**Still failing behind a public tunnel (cpolar / ngrok)?**
+
+A tunnel only provides reachability; it does not add CORS headers. If the tunnel log (e.g. cpolar's HTTP Requests panel) shows:
+
+```
+OPTIONS /v1/models   405 Method Not Allowed   ← browser CORS preflight; local API has no OPTIONS/CORS headers
+GET     /v1/models   401 Unauthorized         ← key-less probe rejected by the local API
+```
+
+then requests do reach the local API (that is what "there is output" means) but the browser still fails the CORS preflight. The right move is to **point the tunnel at the gateway on 8790 instead of 7863**:
+
+```bash
+# 1) Start the gateway first (Termux on a phone or a computer; upstream is local 7863)
+python3 server/local_hub.py --upstream http://127.0.0.1:7863/v1 --port 8790
+# 2) Point the tunnel at 8790 (cpolar example; on the same phone you can also just open http://127.0.0.1:8790/)
+cpolar http 8790
+```
+
+Then either usage works:
+
+- Open the tunnel URL `https://<tunnel-domain>/` (site and `/ai` share an origin) with Base URL `/ai`;
+- Or keep the original site and set Base URL to `https://<tunnel-domain>/ai` (the gateway adds `Access-Control-Allow-Origin`, preflight and allowed headers for cross-origin requests).
+
+If cpolar shows an interstitial page on first visit, click through once. If the local AI requires a key (`GET /v1/models` returns 401), enter it in the site's API Settings (the same key as in the app), or leave it blank to read the error first.
+
+The settings modal contains the same guidance as a collapsible section ("Local AI won't connect? (CORS / in-app WebView / 127.0.0.1)").
+
+### How it works
+
+- Request: `POST {baseUrl}/chat/completions`, `Authorization: Bearer <apiKey>` (omitted when the key is blank), `stream: false`, 90 s timeout, with the last 10 turns of context.
+- Base URL accepts absolute addresses and same-origin relative paths such as `/ai` (with `local_hub.py`).
+- The system prompt is built dynamically by `buildSystemPrompt(release)` for the **target release selected in the chat panel**: release number, top-level commands available in that release, and version-specific syntax notes (legacy numeric IDs / 1.13–1.20.4 NBT / 1.20.5+ data components / 1.21.2 attribute list / 1.21.4 model map / 1.21.5+ `click_event` / 1.21.11+ snake_case / 26.x syntax), asking the model to output only complete `/…` commands without placeholders. When the interface language is English, it also asks for the explanation in English first and keeps commands and code blocks untranslated.
+- Replies render code blocks with one-click "Copy" or "Open in generator" (shown only when the first-line command exists in that release; it opens the matching generator and selects the command).
+- Failures show a localized reason (timeout / CORS / non-JSON / 401 / gateway 502, etc.) and a "Retry" button; network-level failures mention CORS, a stopped service or the wrong `127.0.0.1`.
+- **CORS note**: direct browser requests require the API to allow CORS. For local AI or providers that disallow browser cross-origin calls, proxy through `server/local_hub.py` (or your own reverse proxy) and point Base URL at the proxy (`/ai`).
+
+---
+
+## 5. Server-side syntax validation (optional)
+
+The "Validate syntax" button at the bottom-right of the generator preview sends the current command to a local validation service, which parses it with a **real Minecraft 26.4.1 vanilla server** and returns the result. Deployment, environment variables and limitations are documented in [`server/README.md`](server/README.md).
+
+- Default URL: `http://127.0.0.1:8765/validate` (editable in the settings modal or via `validate.url` in `config.json`).
+- The validator only bundles a **26.4.1** server: validating another version shows "only 26.4.1 is supported" instead of a misleading error.
+- Snippets such as `@e[type=zombie]` (a picker fragment rather than a full `/…` command) are not sent.
+- `publish` / `unpublish` only exist on the integrated singleplayer server and cannot be validated on a dedicated server; the UI explains this.
+
+---
+
+## 6. Validation status
+
+Apart from 26.4.1, which uses the bundled validator, every sample was checked by filling in the web form, copying the generated command and pasting it into the console of the matching official server (verifying there were no `Unknown / Incorrect argument / Expected / Malformed` parse errors):
+
+| Official server | Samples | Result |
+| --- | --- | --- |
+| 26.4.1 | 64 default form outputs + 42 rich-state samples + 27 wizard flows | all passed |
+| 1.21.11 | 50 (snake_case gamerules, `click_event` signs, `item_model` with float/string maps) | 50 / 50 |
+| 1.21.5 | 50 | 50 / 50 |
+| 1.21.4 | 50 | 50 / 50 |
+| 1.21.2 | 50 | 50 / 50 |
+| 1.20.5 | 50 (data components, `custom_model_data` integers, `written_book_content`) | 50 / 50 |
+| 1.20.4 | 50 (legacy NBT, `display.color`, `CustomModelData`, `Text1..Text4` signs) | 50 / 50 |
+| 1.18.2 | 44 | 44 / 44 |
+| 1.17.1 | 44 | 44 / 44 |
+| 1.16.5 | 43 | 43 / 43 |
+| 1.15.2 | 42 | 42 / 42 |
+| 1.14.4 | 42 | 42 / 42 |
+| 1.13 | 39 (1.13 syntax checked on a 1.14 server) | 39 / 39 |
+| 1.12.2 | 29 (numeric enchantment IDs, `/execute @p ~ ~ ~`, `/locate Village`) | 29 / 29 |
+| 1.8.9 | 25 | 25 / 25 |
+
+Version-boundary bugs found and fixed during validation (all fixed and re-checked): `/give` on 1.13–1.20.4 lacked `display.color` dyeing; 1.14 `/schedule` rejects `append/replace` and has no `clear`; 1.11–1.15 `/locate` accepts capitalized type names while 1.16–1.17 only accepts lowercase namespaced-less IDs; `/execute` before 1.13 uses the legacy syntax; legacy command sets missed `gamerule`, `fill`, `clone`, etc. Since 1.21.5, text components inside NBT no longer parse JSON strings (they display as literal text), so structured SNBT is emitted and switched by version. The attribute registry was calibrated per version too: `camera_distance`, `waypoint_receive_range` and `waypoint_transmit_range` exist since 1.21.6; `air_drag_modifier`, `below_name_distance`, `bounciness`, `friction_modifier` and `name_tag_distance` exist since 26.2 (probed per version with `/give … attribute_modifiers` on the official server), and 1.21.2–1.21.5 no longer offer attributes that did not exist yet.
+
+Dedicated re-checks were also run for **command books (written books)**, item `custom_name` / `lore`, entity `CustomName` and sign click events: 5 samples each on 26.4.1, 1.21.5, 1.21.4, 1.20.5, 1.13, 1.12.2 and 1.8.9 were all accepted by the matching official server. On 26.4.1 / 1.21.5 / 1.21.4 / 1.20.5 we also dropped generated items and placed signs in the world and read them back with `/data get`, confirming that 1.21.5+ structured SNBT components (`pages:[{text:…,extra:[{…click_event:{action:'run_command',command:'…'}}]}]`, `custom_name={text:…}`) and 1.20.5–1.21.4 JSON string components are stored correctly per version.
+
+Three user-generated commands were spot-checked (a 1.21.4 `/ride` with `diamond_sword` components, a 26.4.1 `diamond_sword` component set, and a 1.21.1 command book): `/ride`, the 26.4.1 sword and the 1.21.1 book (two pages of nested JSON, line breaks, click/hover events, `written_book_content` persistence) all passed the matching official server. In the 1.21.4 sword, a wrongly selected `air_drag_modifier` (added in 26.2) was rejected by the 1.21.4 server; replacing it with `movement_speed` (present in 1.21.4) made the whole command pass, and `/summon item` + `/data get entity` confirmed that the `custom_name`/`lore` JSON strings were parsed into text components and the modifier was stored. The root cause was fixed by filtering the attribute picker per version (see above).
+
+**Full-site traversal regression (36 profiles, real and fake players)**: a headless browser walked every visible form and wizard entry of all 36 profiles, producing 2,631 default outputs (26 of them picker `@e` fragments, not sent), which were then executed one by one on the matching official server (2,605 commands): the 24 profiles from 1.14 to 26.4.1 ran on Fabric servers with the Carpet mod and a `Bot` fake player (`execute as Bot at @s run …`); 1.8.9, 1.9.4, 1.11.2, 1.12.2 and 1.13.2 used a mineflayer protocol bot (with `@s` replaced by the player name where legacy versions required it); 1.2.5, 1.4.2, 1.4.7, 1.5.2, 1.6.4, 1.7.10 and 1.13 were executed via console RCON. Results: 498 passed, 1,590 passed with notes, 226 runtime-dependent (datapack not loaded, console/target-less, test position in air, etc.), 243 intentionally skipped (stop, debug, jfr, perf, test, locate, help, etc.) and 33 syntax errors — all of them `/publish` (30) and 26.2+ `/unpublish` (3), which only exist on the integrated singleplayer server and are reported as unknown on a dedicated server by design. In addition, 15 samples for 1.12.2 timed out late in the bot audit when that server version crashed on a concurrent `Ticking player` modification; they were executed individually on a 1.12.2 console and all were accepted (including `/stats entity … set …`, `/testfor` and `/testforblock`).
+
+Issues fixed during this traversal:
+- Version comparison (`atLeast/before`) now recognises both profile ids (`legacy-1.8`) and release numbers (`1.8`, `1.7.2`); unknown versions count as not satisfied. Previously `book`/`sign` `since:'1.8'` and `drop` `'1.7.2'` failed to parse, making them appear in 1.0–1.6.
+- Legacy command sets corrected per real-server tests: 1.2.5 has no `kill`, `me` or `msg`; `testforblock`, `achievement` and `setidletimeout` exist since 1.7; `teammsg` since 1.14; `kill` was removed in 1.13–1.14 and re-added in 1.15.
+- SNBT on 1.13–1.13.2 only accepts double-quoted strings: books, signs, item names/lore, entity Tags/CustomName and `name=` selector arguments with spaces now use double quotes there.
+- Signs: 1.7–1.12 generate `/setblock … minecraft:standing_sign 0 replace {…}` (the item is `minecraft:sign`), 1.13–1.13.2 generate `minecraft:sign{…}`; the dropped-item entity name is `Item` in 1.7–1.10.2 and `minecraft:item` since 1.11.
+- `/summon` and wizard entity arguments on 1.7–1.10.2 are converted to legacy names (`Zombie`, `LavaSlime`, `Item`, `ArmorStand`, etc.).
+- `/stats` gained the "target selector to write to" field, producing `/stats entity <source> set <criterion> <target> <objective>`.
+- `/locate`: 1.16–1.18.1 uses lowercase structure names without a namespace (e.g. `village`); namespaced IDs are accepted from 1.18.2 onwards.
+- 1.2.5: `/time set` only accepts numeric ticks; `/xp <player> <level>` has reversed argument order; `/tp` only supports player-to-player (`/tp A B`); default targets such as `/give` are player names (1.2.5 has no `@p/@s` selectors).
+- `/fill`, `/setblock`, `/clone filtered` and `/testforblock` map common modern block names back to pre-1.13 IDs (e.g. `stone_bricks → stonebrick`).
+- `/ban-ip` and `/pardon-ip` example arguments are IP addresses; `/publish` and `/unpublish` notes state that they only work on the integrated server.
+- On 1.12 and earlier `/gamemode` requires a target player (legacy versions do not default to yourself): the field is required with `@p` as default and outputs legacy mode abbreviations `s/c/a/sp`.
+- On 1.12 and earlier `/kill` requires a target: the wizard fills in `@s` by default, producing `/kill @s`.
+- `/testfor` `type=` needs capitalised legacy entity names on 1.8–1.10: those profiles default to `@e[type=Zombie]` and convert selector `type=zombie` etc. to `type=Zombie`.
+- `/playsound` on 1.8–1.12 has no source category argument, so the form hides the category selector by version and outputs `/playsound <sound> <player> <coords> …`; `/clone` offsets the default destination by 6 blocks so source and destination never overlap.
+- Wizards convert entity selectors and arguments by version (1.7–1.10.2 outputs legacy entity names such as `Zombie`, `Item`, `LavaSlime`).
+
+The local AI pipeline was regression-tested in a browser against a mock local service (no CORS headers, simulating an OpenAI-compatible API on port 7863): test connection through the `local_hub.py` same-origin `/ai` (blank API key) and chat generation; diagnosis of "reachable but blocked by CORS" when connecting directly to a CORS-less service; diagnosis of "request never reached the service" for an unreachable port; 401 passthrough; `HTTP 502` with explanation when the upstream is down; 404 auto-completion to `/ai/v1` when the upstream lacks `/v1`, followed by successful chat; and a 390 px mobile settings modal with no horizontal overflow. All passed.
+
+All 36 profiles (covering every release from 1.2.5 to 26.4.1) have now been exercised on the matching official server; 1.0–1.2.4 share the 1.2.5 command set. If you find an entry that does not work, please report it.
+
+---
+
+## 7. Known limitations
+
+- The registry (items, blocks and their states, entities, sounds, etc.) comes from 26.4.1 official data. **Items, blocks and potions are filtered by version** (strictly by introduction version from 1.14 onwards; for the 1.13–1.14 span, items added in 1.14 were removed using the 1.13.2 official registry). Entities, enchantments, particles, sounds and other categories are not filtered per version and still show the full 26.4.1 list; using an entry that did not exist in an older version will be rejected by the server.
+- The 1.13-and-earlier item baseline comes from the 1.14 registry: a few entries added during flattening (e.g. trident, turtle shell) may still be listed for older versions; trust the in-game result.
+- Blocks and entities in legacy profiles (1.12.2 and earlier) are still displayed with modern IDs; generation only auto-maps common entries (e.g. `stone_bricks → stonebrick`, `minecraft:zombie → Zombie`, `magma_cube → LavaSlime`). Choosing another modern name will be rejected by the legacy server — use that version's old ID / name instead. 1.2.5 has no `@p/@s` selectors, so targets must be online player names; 1.2.5 RCON and console do not support `/kill`, `/me` or `/msg`.
+- Since 26.3, sign text and waxing are described by dedicated components `sign_text_front`, `sign_text_back` and `waxed`; when placed, `front_text` / `is_waxed` in `block_entity_data` is overridden by the dedicated component (MC-313171), and click commands additionally need `allow_op_features:1b` in `block_entity_data` to run. The sign form generates separately for 26.3+ and 26.2−, and `/give` sets `block_entity_data.id` to `minecraft:sign` or `minecraft:hanging_sign` depending on the block type.
+- Command book click actions run as the clicker, so **the clicker must have OP permission (cheats enabled in singleplayer)**; regular players only see the button label. Since 1.21.5, text components in book pages, item names/lore and entity names use structured SNBT (`{text:'…', click_event:{action:'run_command',command:'…'}}`); 1.20.5–1.21.4 still use JSON strings in NBT (`'{"text":"…","clickEvent":{"action":"run_command","value":"…"}}'`); earlier versions write raw page JSON strings. Both the forms and the AI prompt switch accordingly.
+- Legacy sound and particle names: particles drop the `minecraft:` prefix automatically (usable on 1.8 / 1.12); sounds keep modern registry names (e.g. `entity.experience_orb.pickup`), and a few sound names may differ on very old 1.8 clients.
+- Advanced content such as attribute modifier NBT (1.13–1.16.5) and custom components (1.20.5+) has a "Custom NBT / components (advanced)" input that fully overrides the generated output.
+- The validator only supports 26.4.1 and needs a local Java runtime plus the official server jar (see `server/README.md`).
+- The AI assistant is optional and its output depends on the model; run "Validate syntax" or check in-game once more. If local AI (e.g. `127.0.0.1:7863`) will not connect, it is usually CORS, mixed content or the `127.0.0.1` target — see section 4 and use `server/local_hub.py` for same-origin access.
+- The English UI uses DOM-layer translation with a dictionary and rules (`js/i18n-dict.js`, `js/i18n.js`); when adding Chinese copy, add the matching English entry. Commands, item IDs, NBT/SNBT and code blocks are never translated. A few long runtime-composed sentences may still contain Chinese — please report them.
+
+---
+
+## 8. Development & extending
+
+- Add or adjust version profiles: edit `P` (`def(...)` calls) and `legacySets` in `js/versions.js`.
+- Add a form-based command: call `MC.defCmd({ id, cat, icon, name, usage, desc, render(pid), afterRender?, build(pid) })` in any `forms-*.js`; `build` reads fields via `val('field')` and returns the command string. Forms re-render whenever `pid` changes, so version branches only need `V.atLeast(pid, 'x.y')` / `V.isLegacy(pid)`.
+- Command-tree wizards need no per-command code: as long as `command-tree.js` contains the command node, `MC.installTreeCommands()` attaches a wizard automatically.
+- Defaults live in `config.json`; settings saved in the browser (`localStorage`) override `config.json` and can be reset with "Restore Defaults" in the settings modal.
+- Adding UI copy and English: add a "Chinese source → English" entry to `MC.i18nEn` in `js/i18n-dict.js`; dynamic sentences with numbers or versions go into `RULES` in `js/i18n.js`. Mark nodes that must not be translated with `data-no-i18n` (or class `no-i18n`); version codenames live in `MC.i18nCodenames`.
+
+---
+
+## Changelog / 更新日志
+
+- **2026-12-21 — Added more languages.** The website and this README are now bilingual: an `EN / 中文` switch in the top bar translates the whole interface (menus, generator, pickers with English-primary rows, wizards, settings, AI chat and error messages) and the choice is remembered in `localStorage` (`mcgen.lang.v1`); the AI assistant replies in English when the English UI is active, and this README gained a full English version plus this changelog.
+- **2026-12-21 — Version-aware registry pickers.** Items, blocks and potions are filtered by version, and attributes by version (32 / 35 / 40 entries), so 1.21.5 no longer offers 1.21.9 “The Copper Age” blocks such as copper stairs.

@@ -234,16 +234,22 @@
   function Desc(kind, value, optional) {
     const meta = KIND_META[kind] || { icon: 'box', label: '选项' };
     const raw = String(value == null ? '' : value).trim();
+    const enMode = !!(MC.I18n && MC.I18n.lang === 'en');
     if (!raw) {
-      return { zh: optional ? '未选择（可选）' : '未选择', id: '留空', en: '', glyph: icon(meta.icon, 18), empty: true };
+      return {
+        zh: enMode ? (optional ? 'Not selected (optional)' : 'Not selected') : (optional ? '未选择（可选）' : '未选择'),
+        id: enMode ? 'blank' : '留空', en: '', glyph: icon(meta.icon, 18), empty: true
+      };
     }
     const row = lookup(kind, raw);
     if (row) {
       const id = kind === 'sound' ? raw.replace(/^minecraft:/, '') : 'minecraft:' + row[0];
       const pretty = String(row[0]).replace(/[_\/]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-      const zh = kind === 'damage' ? pretty : (kind === 'particle' || kind === 'sound' ? (row[2] || row[0]) : (row[1] || row[2] || row[0]));
-      const en = kind === 'damage' ? (row[2] ? '死亡消息模板：' + row[2] : row[0]) : (row[2] || row[0]);
-      return { zh, id, en, glyph: tileHtml(kind, row[0]), empty: false, raw: row[0] };
+      const zhName = kind === 'damage' ? pretty : (kind === 'particle' || kind === 'sound' ? (row[2] || row[0]) : (row[1] || row[2] || row[0]));
+      const enName = kind === 'damage' ? (row[2] ? (enMode ? 'Death message template: ' : '死亡消息模板：') + row[2] : row[0]) : (row[2] || row[0]);
+      // 英文界面下名称列优先显示英文名（中文名仍保留在中文界面与选择器副标题中）
+      const zh = enMode ? (row[2] || row[0]) : zhName;
+      return { zh, id, en: enName, glyph: tileHtml(kind, row[0]), empty: false, raw: row[0] };
     }
     return { zh: raw.replace(/^minecraft:/, ''), id: raw, en: '', glyph: icon(meta.icon, 18), empty: false, unknown: true };
   }

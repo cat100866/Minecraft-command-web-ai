@@ -128,7 +128,7 @@
         <div class="hero-copy">
           <div class="eyebrow"><span class="live-dot"></span> MINECRAFT JAVA EDITION · 指令生成器 · 1.0 → ${esc(LATEST_RELEASE)}</div>
           <h1 id="hero-title">选版本，填数值，<br><em>复制一条一定能用的指令。</em></h1>
-          <p class="hero-lead">覆盖 Java 版全部 <strong>${totalRel} 个正式版</strong>、<strong>${profiles.length} 个版本分组</strong>。先在总控台选择版本，再进入该版本专属的生成器：只出现这个版本真实存在的指令，参数、语法、NBT 与数据组件都按该版本规则生成。</p>
+          <p class="hero-lead">覆盖 Java 版全部 <strong>${totalRel} 个正式版</strong>，共 <strong>${profiles.length} 个版本分组</strong>。先在总控台选择版本，再进入该版本专属的生成器：只出现这个版本真实存在的指令，参数、语法、NBT 与数据组件都按该版本规则生成。</p>
           <div class="hero-cta">
             <button type="button" class="btn primary lg" data-enter="${LATEST_PROFILE.id}" data-release="${LATEST_RELEASE}">${icon('play', 16)} 进入最新版 ${esc(LATEST_RELEASE)}</button>
             <a class="btn ghost lg" href="#versions" data-scroll="versions">${icon('layers', 16)} 浏览全部版本分组</a>
@@ -202,6 +202,7 @@
   // ══════════════════════════════════════════════════════════════════════
   const MODEL_HINTS = ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini', 'deepseek-chat', 'qwen-plus', 'qwen-turbo', 'glm-4-flash', 'moonshot-v1-8k'];
   const SUGGESTIONS = ['给我一把锋利 V、带自定义名称的钻石剑', '召唤一只不会动、名为“训练假人”的僵尸', '做一个点击后执行 /time set day 的橡木告示牌', '把 10 格内的所有玩家传送到 0 100 0 并播放末影人传送音效'];
+  const SUGGESTIONS_EN = ['Give me a diamond sword with Sharpness V and a custom name', 'Summon a motionless zombie named "Training Dummy"', 'Make an oak sign that runs /time set day when clicked', 'Teleport all players within 10 blocks to 0 100 0 and play the enderman teleport sound'];
   function chatHtml() {
     const grouped = V.profiles.slice().reverse().map(p => `<optgroup label="${esc(p.title)} · ${esc(p.codename)}">${p.releases.map(r => `<option value="${esc(r)}" ${r === App.ai.release ? 'selected' : ''}>${esc(r)}</option>`).join('')}</optgroup>`).join('');
     return `<div class="chat-panel ${App.aiReady() ? '' : 'is-locked'}" id="chat-panel">
@@ -210,7 +211,7 @@
         <div class="chat-tools"><label class="chat-ver"><span>目标版本</span><select id="ai-version">${grouped}</select></label><button type="button" class="btn ghost small" id="chat-settings">${icon('settings', 15)} API 设置</button></div>
       </div>
       <div class="chat-body" id="chat-body"></div>
-      <div class="chat-suggest" id="chat-suggest">${SUGGESTIONS.map(s => `<button type="button" class="sug" data-sug="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+      <div class="chat-suggest" id="chat-suggest">${(MC.I18n && MC.I18n.lang === 'en' ? SUGGESTIONS_EN : SUGGESTIONS).map(s => `<button type="button" class="sug" data-sug="${esc(s)}">${esc(s)}</button>`).join('')}</div>
       <div class="chat-input"><textarea id="ai-input" rows="1" placeholder="${App.aiReady() ? '描述你想要的指令，例如：给最近的玩家一把带击退 II 的铁剑…（Enter 发送，Shift+Enter 换行）' : '配置 AI API 后即可在这里描述需求…'}" ${App.aiReady() ? '' : 'disabled'}></textarea><button type="button" class="btn primary" id="ai-send" ${App.aiReady() ? '' : 'disabled'}>${icon('send', 16)}<span>生成指令</span></button></div>
       <div class="chat-foot">${icon('info', 14)} 提示词会强制模型只使用所选版本存在的指令与语法，并在输出中给出完整命令。AI 生成结果仍建议在游戏内测试；可在「API 设置」中同时配置本地服务端验证地址。</div>
     </div>`;
@@ -312,7 +313,9 @@
       '4. 若涉及多个指令（例如先创建计分板再使用），按执行顺序逐条给出。',
       '5. 如果某个需求在该版本无法用原版指令实现，直接说明原因并给出最接近的替代方案，不要编造指令、物品或参数。',
       '6. 如果用户没有指定版本，就使用目标版本；不要混用其他版本的语法。'
-    ].join('\n');
+    ].concat((MC.I18n && MC.I18n.lang === 'en') ? [
+      '【界面语言】当前界面语言为 English。请先用 English 撰写思路说明，再给出指令；指令本身、参数与代码块内容保持原样，不要翻译指令关键字、ID 或 NBT / 数据组件。'
+    ] : []).join('\n');
   }
   async function sendChat(text, isRetry) {
     text = String(text || '').trim(); if (!text || App.ai.busy) return;

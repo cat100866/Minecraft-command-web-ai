@@ -132,10 +132,21 @@
     for (let i = S.rendered; i < end; i++) {
       const r = S.filtered[i], raw = String(r[0]);
       const isSound = S.kind === 'sound';
+      const enMode = !!(MC.I18n && MC.I18n.lang === 'en');
       const pretty = raw.replace(/[_\/]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-      const zh = S.kind === 'damage' ? pretty : (isSound || S.kind === 'particle' ? (r[2] || raw) : (r[1] || r[2] || raw));
+      let zh = S.kind === 'damage' ? pretty : (isSound || S.kind === 'particle' ? (r[2] || raw) : (r[1] || r[2] || raw));
       const en = r[2] || '';
-      const enLine = S.kind === 'damage' ? (en ? '死亡消息：' + en : '') : (en && en !== zh ? en + ' · ' : '');
+      let enLine = S.kind === 'damage' ? (en ? '死亡消息：' + en : '') : (en && en !== zh ? en + ' · ' : '');
+      if (enMode) {
+        // 英文界面：主名称用英文名，副标题保留中文名与 ID（双语对照）
+        if (S.kind === 'damage') { zh = pretty; enLine = en ? 'Death message: ' + en + ' · ' : ''; }
+        else {
+          const enName = r[2] || r[1] || raw;
+          const zhName = r[1] || '';
+          enLine = (zhName && zhName !== enName ? zhName + ' · ' : '');
+          zh = enName;
+        }
+      }
       const sinceRaw = MC.pickerSince ? MC.pickerSince(S.kind, r) : (typeof r[3] === 'string' ? r[3] : '');
       const since = sinceRaw ? `<span class="pr-since">${esc(sinceRaw)}+</span>` : '';
       html.push(`<button type="button" class="picker-row" role="option" data-i="${i}"><span class="tile tile-${S.kind}">${MC.tileHtml(S.kind, raw)}</span>` +
