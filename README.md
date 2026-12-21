@@ -7,7 +7,7 @@ This repository is fully AI-managed.
 A purely static Minecraft Java Edition command generator website: **pick a version → pick a command → fill in values → copy the command**.
 It covers 36 version profiles, 105 releases and 108 command & tool entries. Every picker ships with the full registry and supports search by English name, Chinese name or ID alongside a swipe-friendly list. Optionally connect an OpenAI-compatible AI assistant to generate commands from plain language, and optionally run a local server to validate syntax against the real vanilla server.
 
-**Languages**: the `EN / 中文` button in the top bar switches the interface language (saved in `localStorage` under `mcgen.lang.v1`). In English mode the registry pickers show English names first with Chinese subtitles, and the AI assistant answers in English. The Chinese original of this README is at the top of this file.
+**Languages**: the `EN / 中文` button in the top bar switches the interface language (saved in `localStorage` under `mcgen.lang.v1`). In English mode the registry pickers show English names first with Chinese subtitles, and the AI assistant answers in English.
 
 ---
 
