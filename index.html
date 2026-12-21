@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1a14">
+  <meta name="description" content="Minecraft Java 版指令生成器：覆盖 1.0 – 26.4.1 全部 105 个正式版、36 个版本分组、全部原版指令，内置中英文搜索的滑动选择器与像素贴图，填数值即可复制可用的指令。">
+  <title>MC 指令工坊 · Minecraft Java 版指令生成器（1.0 – 26.4.1）</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23162b20'/%3E%3Crect x='5' y='5' width='22' height='22' rx='4' fill='%2334d17a'/%3E%3Cpath d='M10 11l5 5-5 5M17 21h6' stroke='%230b1f14' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#view">跳到主要内容</a>
+
+  <header class="topbar" id="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#/" aria-label="返回版本总控台">
+        <span class="brand-mark" aria-hidden="true"><span class="bm-face"></span></span>
+        <span class="brand-text"><strong>MC 指令工坊</strong><small>Java Edition 指令生成器</small></span>
+      </a>
+      <nav class="topnav" id="topnav" aria-label="主导航">
+        <a href="#/" data-nav="home">版本总控台</a>
+        <a href="#/v/26.4" data-nav="gen">指令生成器</a>
+        <a href="#ai" data-nav="ai" data-scroll="ai">AI 助手</a>
+      </nav>
+      <div class="topbar-actions">
+        <span class="version-chip" id="top-version" title="当前最新正式版">最新 26.4.1</span>
+        <button type="button" class="btn ghost small" id="btn-open-settings" aria-haspopup="dialog">
+          <svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 100-6 3 3 0 000 6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>
+          <span>API 设置</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="view" class="view" tabindex="-1">
+    <noscript>
+      <div class="noscript">本页面是指令生成器，需要启用 JavaScript 才能使用。请在浏览器设置中允许 JavaScript 后刷新。</div>
+    </noscript>
+  </main>
+
+  <footer class="site-foot" id="site-foot">
+    <div class="foot-inner">
+      <div>
+        <strong>MC 指令工坊</strong> · 覆盖 Minecraft Java Edition 1.0 – 26.4.1 全部 105 个正式版
+      </div>
+      <div class="foot-meta">
+        指令树、注册表、语言文件来自官方服务端数据生成器与各版本服务端；像素贴图由页面即时绘制。与 Mojang / Microsoft 无关联。
+      </div>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <datalist id="slot-list">
+    <option value="weapon.mainhand"></option><option value="weapon.offhand"></option>
+    <option value="armor.head"></option><option value="armor.chest"></option><option value="armor.legs"></option><option value="armor.feet"></option><option value="armor.body"></option>
+    <option value="horse.saddle"></option><option value="horse.armor"></option><option value="horse.chest"></option>
+    <option value="player.cursor"></option><option value="player.crafting.0"></option><option value="player.crafting.1"></option><option value="player.crafting.2"></option><option value="player.crafting.3"></option>
+    <option value="contents"></option>
+    <option value="hotbar.0"></option><option value="hotbar.1"></option><option value="hotbar.2"></option><option value="hotbar.3"></option><option value="hotbar.4"></option><option value="hotbar.5"></option><option value="hotbar.6"></option><option value="hotbar.7"></option><option value="hotbar.8"></option>
+    <option value="inventory.0"></option><option value="inventory.1"></option><option value="inventory.2"></option><option value="inventory.3"></option><option value="inventory.4"></option><option value="inventory.5"></option><option value="inventory.8"></option><option value="inventory.9"></option><option value="inventory.10"></option><option value="inventory.35"></option><option value="inventory.36"></option><option value="inventory.40"></option>
+    <option value="container.0"></option><option value="container.1"></option><option value="container.2"></option><option value="container.8"></option><option value="container.26"></option>
+    <option value="enderchest.0"></option><option value="enderchest.13"></option><option value="enderchest.26"></option>
+    <option value="villager.0"></option><option value="villager.1"></option><option value="villager.2"></option><option value="villager.7"></option>
+  </datalist>
+  <datalist id="dialog-list">
+    <option value="minecraft:quick_actions"></option>
+    <option value="minecraft:server_links"></option>
+    <option value="minecraft:custom_options"></option>
+  </datalist>
+
+  <script src="js/data.js"></script>
+  <script src="js/command-tree.js"></script>
+  <script src="js/versions.js"></script>
+  <script src="js/gamerules.js"></script>
+  <script src="js/commands.js"></script>
+  <script src="js/desc.js"></script>
+  <script src="js/forms-a.js"></script>
+  <script src="js/forms-b.js"></script>
+  <script src="js/forms-c.js"></script>
+  <script src="js/forms-d.js"></script>
+  <script src="js/forms-e.js"></script>
+  <script src="js/forms-f.js"></script>
+  <script src="js/picker.js"></script>
+  <script src="js/wizard.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "_说明": "可选的默认配置。浏览器里通过右上角「API 设置」保存的值（localStorage）会覆盖这里的值；apiKey 留空时网页会提示在设置中填写。直接部署到静态站点时，也可以把默认的 Base URL / 模型 / 密钥写在这里。",
+  "ai": {
+    "enabled": false,
+    "baseUrl": "https://api.openai.com/v1",
+    "apiKey": "",
+    "model": "gpt-4o-mini"
+  },
+  "validate": {
+    "enabled": false,
+    "url": "http://127.0.0.1:8765/validate"
+  }
+}

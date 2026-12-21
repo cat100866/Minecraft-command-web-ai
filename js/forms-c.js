@@ -1,0 +1,280 @@
+/* 表单 C：玩家状态、实体操作与位置 */
+(function () {
+  const MC = window.MC, F = MC.F, C = MC.C, V = MC.versions;
+  const { val, checked, coords, vec2 } = MC.form;
+  const esc = F.esc;
+  const int = (v, d = 0) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? n : d; };
+  const float = (v, d = 0) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
+
+  // ══════════ /effect 状态效果 ══════════
+  MC.defCmd({
+    id: 'effect', cat: 'player', icon: 'potion', name: '状态效果', usage: '/effect give <目标> <效果> [秒数] [等级] [隐藏粒子]',
+    desc: '给予或清除生物的状态效果，可设置持续时间（支持 infinite）、等级与是否隐藏粒子。',
+    render(pid) {
+      const leg = V.isLegacy(pid), inf = V.atLeast(pid, '1.19.4');
+      return F.section('效果操作', '', F.grid(F.segment('act', '操作', [{ v: 'give', l: 'give · 给予效果' }, { v: 'clear', l: 'clear · 清除效果' }], 'give') +
+        F.text('target', '目标选择器', '@s'), 2) +
+        F.picker('effect', 'effect', '状态效果', 'minecraft:speed', { badge: '41 种效果', optional: true }) +
+        F.grid(F.text('duration', '持续时间（秒）', '30', { mono: true, help: inf ? '填数字（秒），或填 infinite 表示永久。' : '填数字（秒）；1000000 约等于 13 小时。' }) +
+          F.number('amp', '等级（amplifier）', 0, { min: 0, max: 255, help: '0 = I 级，1 = II 级，以此类推。' }), 2) +
+        F.segment('hide', '粒子显示', [{ v: 'false', l: '显示粒子' }, { v: 'true', l: '隐藏粒子' }], 'false'), { icon: 'potion' });
+    },
+    build(pid) {
+      const t = val('target', '@s') || '@s', act = val('act', 'give'), eff = val('effect', 'minecraft:speed');
+      const leg = V.isLegacy(pid);
+      let e = eff || 'minecraft:speed'; if (leg) e = e.replace(/^minecraft:/, '');
+      if (act === 'clear') return leg ? `/effect ${t} clear` : `/effect clear ${t}${eff ? ' ' + e : ''}`;
+      let dur = val('duration', '30') || '30';
+      const amp = Math.max(0, int(val('amp', '0'), 0)), hide = val('hide', 'false') === 'true';
+      if (leg) {
+        if (dur === 'infinite') dur = '1000000';
+        return `/effect ${t} ${e} ${dur} ${amp}${hide ? ' true' : ''}`;
+      }
+      if (dur !== 'infinite') dur = String(Math.max(1, Math.round(float(dur, 30))));
+      return `/effect give ${t} ${e} ${dur} ${amp}${hide ? ' true' : ''}`;
+    }
+  });
+
+  // ══════════ /enchant 附魔 ══════════
+  MC.defCmd({
+    id: 'enchant', cat: 'player', icon: 'spark', name: '附魔', usage: '/enchant <目标> <附魔> [等级]',
+    desc: '给主手或指定实体手持的物品添加一个附魔。1.21+ 使用数据驱动附魔注册表。',
+    render(pid) {
+      if (V.isLegacy(pid)) {
+        return F.section('附魔（旧版）', '1.4.4 – 1.12.2 使用数字附魔 ID。', F.grid(
+          F.text('target', '目标选择器', '@p') + F.text('legacyId', '数字附魔 ID', '16', { mono: true, help: '示例：16 = 锋利，13 = 耐久，35 = 经验修补（1.11+）。' }), 2) +
+          F.number('level', '等级', 5, { min: 1, max: 127 }), { icon: 'spark' });
+      }
+      return F.section('附魔设置', '', F.grid(F.text('target', '目标选择器', '@s') + F.number('level', '等级', 5, { min: 1, max: 255, help: '通常不超过该附魔的最大等级；/enchant 允许更高但可能被视为无效。' }), 2) +
+        F.picker('enchant', 'enchant', '选择附魔', 'minecraft:sharpness', { badge: '43 种附魔' }), { icon: 'spark' });
+    },
+    build(pid) {
+      const t = val('target', '@s') || '@s', lvl = Math.max(1, int(val('level', '5'), 5));
+      if (V.isLegacy(pid)) return `/enchant ${t} ${val('legacyId', '16') || '16'} ${lvl}`;
+      return `/enchant ${t} ${val('enchant', 'minecraft:sharpness') || 'minecraft:sharpness'} ${lvl}`;
+    }
+  });
+
+  // ══════════ /attribute 属性 ══════════
+  MC.defCmd({
+    id: 'attribute', cat: 'player', icon: 'chart', name: '实体属性', usage: '/attribute <目标> <属性> …',
+    desc: '读取或修改实体的属性（最大生命、移动速度、攻击伤害、护甲等），支持基值与属性修饰符。',
+    render(pid) {
+      const mod = V.atLeast(pid, '1.21'), reset = V.atLeast(pid, '1.21.4');
+      const acts = [{ v: 'get', l: 'get · 读取最终值' }, { v: 'base_set', l: 'base set · 设置基值' }, { v: 'base_get', l: 'base get · 读取基值' }];
+      if (reset) acts.push({ v: 'base_reset', l: 'base reset · 重置基值' });
+      acts.push({ v: 'mod_add', l: 'modifier add · 添加修饰符' }, { v: 'mod_remove', l: 'modifier remove · 移除修饰符' }, { v: 'mod_get', l: 'modifier value get · 修饰符值' });
+      return F.section('目标与属性', '', F.grid(F.text('target', '目标选择器（需为单个实体）', '@s') +
+        F.picker('attribute', 'attribute', '属性', 'minecraft:max_health', { badge: MC.pickerRows('attribute').length + ' 种属性', help: V.before(pid, '1.21.2') ? '该版本会自动把属性映射为 minecraft:generic.<名称>。' : '' }), 2) +
+        F.select('action', '操作', acts, 'get', { help: '1.21+ 的属性修饰符使用命名空间 ID；1.16 – 1.20.6 使用 UUID + 名称。' }), { icon: 'chart' }) +
+        F.section('操作参数', '只需要填写当前操作会用到的字段，其余会被自动忽略。', F.grid(
+          F.number('value', '数值（set / modifier add）', 40, { step: 0.1, help: 'base set 的目标值，或修饰符的 amount。' }) +
+          F.number('scale', '倍率（get / modifier value get）', 1, { step: 0.1, help: '只影响显示结果，不改变实际值；为 1 时省略。' }), 2) +
+          F.grid(F.text('modId', mod ? '修饰符 ID（namespace:path）' : '修饰符 UUID（旧版）', mod ? 'test:bonus' : '00000000-0000-0000-0000-000000000001', { mono: true }) +
+            F.text('modName', '修饰符名称（仅 1.16 – 1.20.6 需要）', 'test_bonus', { mono: true }), 2) +
+          F.select('op', '修饰符运算', mod ? [{ v: 'add_value', l: 'add_value · 加算' }, { v: 'add_multiplied_base', l: 'add_multiplied_base · 基值乘算' }, { v: 'add_multiplied_total', l: 'add_multiplied_total · 总乘算' }] :
+            [{ v: 'add_value', l: 'add（加算）' }, { v: 'add_multiplied_base', l: 'multiply_base（基值乘算）' }, { v: 'add_multiplied_total', l: 'multiply（总乘算）' }], 'add_value'), { icon: 'sliders' });
+    },
+    build(pid) {
+      const t = val('target', '@s') || '@s', attr = C.attrId(val('attribute', 'minecraft:max_health'), pid);
+      const act = val('action', 'get'), scale = float(val('scale', '1'), 1), value = float(val('value', '40'), 40);
+      const mod = V.atLeast(pid, '1.21');
+      const id = val('modId', mod ? 'test:bonus' : '00000000-0000-0000-0000-000000000001') || (mod ? 'test:bonus' : '00000000-0000-0000-0000-000000000001');
+      const name = val('modName', 'test_bonus') || 'test_bonus';
+      let op = val('op', 'add_value');
+      if (!mod) op = { add_value: 'add', add_multiplied_base: 'multiply_base', add_multiplied_total: 'multiply' }[op] || 'add';
+      const sc = scale === 1 ? '' : ' ' + scale;
+      if (act === 'base_set') return `/attribute ${t} ${attr} base set ${value}`;
+      if (act === 'base_get') return `/attribute ${t} ${attr} base get${sc}`;
+      if (act === 'base_reset') return `/attribute ${t} ${attr} base reset`;
+      if (act === 'mod_add') return mod ? `/attribute ${t} ${attr} modifier add ${id} ${value} ${op}` : `/attribute ${t} ${attr} modifier add ${id} ${name} ${value} ${op}`;
+      if (act === 'mod_remove') return `/attribute ${t} ${attr} modifier remove ${id}`;
+      if (act === 'mod_get') return mod ? `/attribute ${t} ${attr} modifier value get ${id}${sc}` : `/attribute ${t} ${attr} modifier value get ${id}${sc}`;
+      return `/attribute ${t} ${attr} get${sc}`;
+    }
+  });
+
+  // ══════════ /clear 清除物品 ══════════
+  MC.defCmd({
+    id: 'clear', cat: 'item', icon: 'trash', name: '清除物品', usage: '/clear <目标> [物品] [最大数量]',
+    desc: '清空玩家背包，或只清除指定物品；可限制最多清除的数量。',
+    render() {
+      return F.section('清除设置', '', F.grid(F.text('target', '目标选择器', '@s') +
+        F.picker('item', 'item', '指定物品（可选）', '', { optional: true, help: '留空表示清除整个背包。' }), 2) +
+        F.number('maxCount', '最多清除数量', 0, { min: 0, max: 6400, help: '0 或留空 = 不限制数量。' }), { icon: 'trash' });
+    },
+    build() {
+      const t = val('target', '@s') || '@s', item = val('item', ''), n = int(val('maxCount', '0'), 0);
+      if (!item) return `/clear ${t}`;
+      return `/clear ${t} ${item}${n > 0 ? ' ' + n : ''}`;
+    }
+  });
+
+  // ══════════ /experience & /xp ══════════
+  function xpRender(pid) {
+    const leg = V.isLegacy(pid), noSel = pid === 'legacy-1.0';
+    return F.section('经验操作', '', F.grid(F.segment('act', '操作', leg ? [{ v: 'add', l: '给予 / 扣除' }] : [{ v: 'add', l: 'add · 增加/扣除' }, { v: 'set', l: 'set · 设为' }, { v: 'query', l: 'query · 查询' }], 'add') +
+      F.text('target', noSel ? '目标玩家名（1.2.5 不支持选择器）' : '目标选择器', noSel ? 'Steve' : '@s', noSel ? { placeholder: '在线玩家名' } : {}), 2) +
+      (leg ? '' : F.segment('unit', '单位', [{ v: 'points', l: 'points · 经验点' }, { v: 'levels', l: 'levels · 等级' }], 'levels')) +
+      F.number('amount', '数值', 10, { step: 1, help: leg ? '正数增加经验，负数扣除经验。' : 'add 可为负数；set 为目标的最终数值。' }), { icon: 'star' });
+  }
+  function xpBuild(pid, cmd) {
+    const noSel = pid === 'legacy-1.0';
+    const leg = V.isLegacy(pid);
+    const t = noSel ? (val('target', 'Steve') || 'Steve') : (val('target', '@s') || '@s');
+    const amt = int(val('amount', '10'), 10), unit = val('unit', 'levels');
+    if (noSel) return `/${cmd} ${t} ${amt}`; // 1.0 – 1.2.5：/xp <玩家名> <等级数>
+    if (leg) return `/${cmd} ${amt}${unit === 'levels' ? 'L' : ''} ${t}`;
+    return `/${cmd} ${val('act', 'add')} ${t} ${amt} ${unit}`;
+  }
+  MC.defCmd({ id: 'experience', cat: 'player', icon: 'star', name: '经验', usage: '/experience add <目标> <数值> [points|levels]', desc: '增加、设置或查询玩家的经验点与经验等级。', render: xpRender, build: p => xpBuild(p, 'experience') });
+  MC.defCmd({ id: 'xp', cat: 'player', icon: 'star', name: '经验（/xp）', usage: '/xp <数量>[L] <玩家>', desc: '/experience 的短别名；旧版 1.0 – 1.12.2 只提供 /xp。', render: xpRender, build: p => xpBuild(p, 'xp') });
+
+  // ══════════ /gamemode、/defaultgamemode、/difficulty ══════════
+  const gmOpts = pid => { const o = [{ v: 'survival', l: 'survival · 生存' }, { v: 'creative', l: 'creative · 创造' }, { v: 'adventure', l: 'adventure · 冒险' }]; if (V.atLeast(pid, 'legacy-1.9')) o.push({ v: 'spectator', l: 'spectator · 旁观' }); return o; };
+  MC.defCmd({
+    id: 'gamemode', cat: 'player', icon: 'gamepad', name: '切换游戏模式', usage: '/gamemode <模式> [目标]',
+    desc: '修改一个或多个玩家的游戏模式（生存、创造、冒险、旁观）。', render(pid) {
+      const leg = V.isLegacy(pid);
+      return F.section('游戏模式', '', F.segment('mode', '模式', gmOpts(pid), 'creative') +
+        (leg ? F.grid(F.text('target', '目标玩家（1.12 及更早必须指定）', '@p', { placeholder: '@p / @a / @r / 玩家名', help: '1.12 及更早的 /gamemode 不会默认作用于自己，必须填写目标玩家；@p 表示最近的玩家（通常就是自己）。' }) + '<div></div>', 2) : F.text('target', '目标选择器', '@s', { placeholder: '@s', help: '可填 @s、@a、@p 或玩家名；留空等价于 @s。' })), { icon: 'gamepad' });
+    },
+    build(pid) {
+      const m = val('mode', 'creative'), leg = V.isLegacy(pid);
+      if (leg) {
+        const t = val('target', '@p') || '@p';
+        const gm = { survival: 's', creative: 'c', adventure: 'a', spectator: 'sp' }[m] || m;
+        return `/gamemode ${gm} ${t}`;
+      }
+      const t = val('target', '@s');
+      return `/gamemode ${m}${t ? ' ' + t : ''}`;
+    }
+  });
+  MC.defCmd({
+    id: 'defaultgamemode', cat: 'player', icon: 'gamepad', name: '默认游戏模式', usage: '/defaultgamemode <模式>', desc: '设置新玩家加入服务器时的默认游戏模式。',
+    render(pid) { return F.section('默认游戏模式', '', F.segment('mode', '模式', gmOpts(pid), 'survival'), { icon: 'gamepad' }); },
+    build(pid) { const m = val('mode', 'survival'); return `/defaultgamemode ${V.atLeast(pid, 'legacy-1.9') && m === 'spectator' ? 'spectator' : m}`; }
+  });
+  MC.defCmd({
+    id: 'difficulty', cat: 'world', icon: 'skull', name: '游戏难度', usage: '/difficulty <peaceful|easy|normal|hard>', desc: '设置世界的游戏难度；若锁定难度会同时解锁。',
+    render() { return F.section('难度', '', F.segment('level', '难度', [{ v: 'peaceful', l: 'peaceful · 和平' }, { v: 'easy', l: 'easy · 简单' }, { v: 'normal', l: 'normal · 普通' }, { v: 'hard', l: 'hard · 困难' }], 'normal'), { icon: 'skull' }); },
+    build() { return `/difficulty ${val('level', 'normal')}`; }
+  });
+
+  // ══════════ /teleport 与 /tp ══════════
+  function tpRender(pid) {
+    if (pid === 'legacy-1.0') {
+      return F.section('传送（1.0 – 1.2.5）', '1.2.5 的 /tp 只支持“把玩家 A 传送到玩家 B 身边”，不支持坐标、朝向与选择器。', F.grid(
+        F.text('tpFrom', '被传送的玩家', 'Steve', { placeholder: '在线玩家名' }) +
+        F.text('tpTo', '目标玩家', 'Alex', { placeholder: '在线玩家名' }), 2), { icon: 'target' });
+    }
+    return F.section('传送目标', '', F.grid(F.text('target', '要被传送的实体', '@s', { placeholder: '@s / @a / @e[type=pig]' }) +
+      F.segment('mode', '目的地类型', [{ v: 'coords', l: '传送到坐标' }, { v: 'entity', l: '传送到实体' }], 'coords'), 2) +
+      F.coords('pos', '目标坐标', ['~', '~', '~']) +
+      F.grid(F.text('dest', '目标实体（entity 模式）', '@p', { mono: true, placeholder: '@p / @e[type=armor_stand,limit=1]' }) +
+        F.text('rot', '朝向 yaw pitch（可选）', '', { optional: true, mono: true, placeholder: '0 0 或 ~ ~', help: '填写两个值：水平偏航角与俯仰角，用空格分隔。' }), 2), { icon: 'target' });
+  }
+  function tpBuild(cmd, pid) {
+    if (pid === 'legacy-1.0') {
+      const a = val('tpFrom', 'Steve') || 'Steve', b = val('tpTo', 'Alex') || 'Alex';
+      return `/${cmd} ${a} ${b}`;
+    }
+    const t = val('target', '@s') || '@s';
+    if (val('mode', 'coords') === 'entity') return `/${cmd} ${t} ${val('dest', '@p') || '@p'}`;
+    const rot = val('rot', '').trim();
+    return `/${cmd} ${t} ${coords('pos', '~ ~ ~')}${rot ? ' ' + rot : ''}`;
+  }
+  MC.defCmd({ id: 'teleport', cat: 'player', icon: 'target', name: '传送', usage: '/teleport <目标> <坐标|实体> [朝向]', desc: '把实体传送到指定坐标或另一个实体身边，可设置朝向。', render: tpRender, build: pid => tpBuild('teleport', pid) });
+  MC.defCmd({ id: 'tp', cat: 'player', icon: 'target', name: '传送（/tp）', usage: '/tp <目标> <坐标|实体> [朝向]', desc: '/teleport 的短别名，用法完全相同。', render: tpRender, build: pid => tpBuild('tp', pid) });
+
+  // ══════════ /spawnpoint 与 /setworldspawn ══════════
+  MC.defCmd({
+    id: 'spawnpoint', cat: 'player', icon: 'flag', name: '个人重生点', usage: '/spawnpoint <目标> <坐标> [朝向]', desc: '设置玩家或实体的个人重生点。',
+    render(pid) {
+      return F.section('重生点', '', F.text('target', pid === 'legacy-1.0' ? '目标玩家名（1.2.5 不支持选择器）' : '目标选择器', pid === 'legacy-1.0' ? 'Steve' : '@s') + F.coords('pos', '重生坐标', ['~', '~', '~']) +
+        (V.atLeast(pid, '1.16') ? F.text('rot', '朝向 yaw pitch（可选）', '', { optional: true, mono: true, placeholder: '0 0' }) : ''), { icon: 'flag' });
+    },
+    build(pid) { const rot = V.atLeast(pid, '1.16') ? val('rot', '').trim() : ''; const dft = pid === 'legacy-1.0' ? 'Steve' : '@s'; return `/spawnpoint ${val('target', dft) || dft} ${coords('pos', '~ ~ ~')}${rot ? ' ' + rot : ''}`; }
+  });
+  MC.defCmd({
+    id: 'setworldspawn', cat: 'world', icon: 'flag', name: '世界出生点', usage: '/setworldspawn <坐标> [朝向]', desc: '设置世界的全局出生点，新玩家将在此处出现。',
+    render(pid) {
+      return F.section('世界出生点', '', F.coords('pos', '出生点坐标', ['~', '~', '~']) +
+        (V.atLeast(pid, '1.16') ? F.text('rot', '朝向 yaw pitch（可选）', '', { optional: true, mono: true, placeholder: '0 0' }) : ''), { icon: 'flag' });
+    },
+    build(pid) { const rot = V.atLeast(pid, '1.16') ? val('rot', '').trim() : ''; return `/setworldspawn ${coords('pos', '~ ~ ~')}${rot ? ' ' + rot : ''}`; }
+  });
+
+  // ══════════ /damage ══════════
+  MC.defCmd({
+    id: 'damage', cat: 'entity', icon: 'heart-crack', name: '造成伤害', usage: '/damage <目标> <伤害值> [伤害类型] [来源]',
+    desc: '对实体造成指定类型与数值的伤害，可指定伤害发生位置、攻击者与伤害来源实体。',
+    render() {
+      return F.section('伤害设置', '', F.grid(F.text('target', '目标实体', '@s') + F.number('amount', '伤害值', 5, { min: 0, max: 100000, step: 0.5 }), 2) +
+        F.picker('damage', 'damageType', '伤害类型', 'minecraft:generic', { badge: '51 种伤害类型' }) +
+        F.grid(F.segment('source', '伤害来源', [{ v: 'none', l: '不指定' }, { v: 'at', l: 'at · 位置' }, { v: 'by', l: 'by · 攻击者' }], 'none') + F.text('entity', '攻击者（by）', '@s', { mono: true }), 2) +
+        F.coords('at', '伤害位置（at）', ['~', '~', '~']) +
+        F.text('cause', '直接来源实体（from，可选）', '', { optional: true, mono: true, placeholder: '例如箭、火球的实体选择器' }), { icon: 'heart-crack' });
+    },
+    build() {
+      const t = val('target', '@s') || '@s', a = float(val('amount', '5'), 5), dt = val('damageType', 'minecraft:generic') || 'minecraft:generic';
+      let out = `/damage ${t} ${a} ${dt}`;
+      const src = val('source', 'none');
+      if (src === 'at') out += ` at ${coords('at', '~ ~ ~')}`;
+      if (src === 'by') { out += ` by ${val('entity', '@s') || '@s'}`; const c = val('cause', ''); if (c) out += ` from ${c}`; }
+      return out;
+    }
+  });
+
+  // ══════════ /ride ══════════
+  MC.defCmd({
+    id: 'ride', cat: 'entity', icon: 'creeper', name: '骑乘', usage: '/ride <目标> mount <载具> | dismount', desc: '让实体骑乘另一个实体，或从载具上下来。',
+    render() { return F.section('骑乘设置', '', F.grid(F.text('target', '骑乘者 / 目标实体', '@s') + F.segment('act', '操作', [{ v: 'mount', l: 'mount · 骑上去' }, { v: 'dismount', l: 'dismount · 下来' }], 'mount'), 2) + F.text('vehicle', '载具实体（mount）', '@e[type=minecart,limit=1]', { mono: true, help: '通常使用 limit=1 只选中一个载具。' }), { icon: 'creeper' }); },
+    build() { const t = val('target', '@s') || '@s'; return val('act', 'mount') === 'dismount' ? `/ride ${t} dismount` : `/ride ${t} mount ${val('vehicle', '@e[type=minecart,limit=1]') || '@e[type=minecart,limit=1]'}`; }
+  });
+
+  // ══════════ /rotate ══════════
+  MC.defCmd({
+    id: 'rotate', cat: 'entity', icon: 'rotate', name: '旋转实体', usage: '/rotate <目标> <yaw> <pitch>', desc: '直接设置实体的朝向，或让它面向某个坐标 / 另一个实体。1.21.2+ 可用。',
+    render() {
+      return F.section('旋转设置', '', F.text('target', '目标实体（单个）', '@s') + F.segment('mode', '方式', [{ v: 'rot', l: '指定角度' }, { v: 'pos', l: '面向坐标' }, { v: 'entity', l: '面向实体' }], 'rot') +
+        F.text('rot', '旋转角度 yaw pitch', '0 0', { mono: true, help: '两个数值：水平偏航角（-180–180）与俯仰角（-90–90）。' }) +
+        F.coords('pos', '面向坐标（pos 模式）', ['~', '~', '~']) +
+        F.grid(F.text('entity', '面向的实体（entity 模式）', '@p', { mono: true }) + F.segment('anchor', '瞄准锚点', [{ v: 'eyes', l: 'eyes · 眼睛' }, { v: 'feet', l: 'feet · 脚' }], 'eyes'), 2), { icon: 'rotate' });
+    },
+    build() {
+      const t = val('target', '@s') || '@s', mode = val('mode', 'rot');
+      if (mode === 'pos') return `/rotate ${t} facing ${coords('pos', '~ ~ ~')}`;
+      if (mode === 'entity') return `/rotate ${t} facing entity ${val('entity', '@p') || '@p'} ${val('anchor', 'eyes')}`;
+      return `/rotate ${t} ${val('rot', '0 0') || '0 0'}`;
+    }
+  });
+
+  // ══════════ /spreadplayers ══════════
+  MC.defCmd({
+    id: 'spreadplayers', cat: 'entity', icon: 'scatter', name: '随机分散实体', usage: '/spreadplayers <中心> <间距> <范围> <同队> <目标>', desc: '把实体随机传送到指定中心周围的区域内，可选择是否按队伍分组。',
+    render(pid) {
+      const under = V.atLeast(pid, '1.13');
+      return F.section('散布设置', '', F.coords2('center', '中心坐标 X Z', ['0', '0']) +
+        F.grid(F.number('spread', '实体间最小间距', 5, { min: 0, step: 0.5 }) + F.number('range', '最大范围半径', 20, { min: 1, step: 1 }), 2) +
+        (under ? F.number('under', '最高 Y 坐标（under，可选）', '', { min: -64, max: 320, placeholder: '留空不限制' }) : '') +
+        F.grid(F.segment('teams', '同队一起传送', [{ v: 'false', l: 'false · 各自分散' }, { v: 'true', l: 'true · 同队同处' }], 'false') + F.text('targets', '目标实体', '@a', { mono: true }), 2), { icon: 'scatter' });
+    },
+    build(pid) {
+      const c = vec2('center', '0 0'), sp = float(val('spread', '5'), 5), ra = float(val('range', '20'), 20), teams = val('teams', 'false'), t = val('targets', '@a') || '@a';
+      const under = V.atLeast(pid, '1.13') ? val('under', '') : '';
+      return `/spreadplayers ${c} ${sp} ${ra}${under !== '' ? ' under ' + under : ''} ${teams} ${t}`;
+    }
+  });
+
+  // ══════════ /tag 标签 ══════════
+  MC.defCmd({
+    id: 'tag', cat: 'data', icon: 'tag', name: '实体标签', usage: '/tag <目标> add|remove <标签>', desc: '为实体添加、移除或列出计分板标签，常与选择器 tag= 配合使用。',
+    render() {
+      return F.section('标签操作', '', F.text('target', '目标选择器', '@s') +
+        F.segment('act', '操作', [{ v: 'add', l: 'add · 添加' }, { v: 'remove', l: 'remove · 移除' }, { v: 'list', l: 'list · 查看' }], 'add') +
+        F.text('name', '标签名', 'my_tag', { mono: true, help: '区分大小写，最多 1024 字符，不能包含空格。' }), { icon: 'tag' });
+    },
+    build() { const t = val('target', '@s') || '@s', act = val('act', 'add'); return act === 'list' ? `/tag ${t} list` : `/tag ${t} ${act} ${val('name', 'my_tag') || 'my_tag'}`; }
+  });
+})();
