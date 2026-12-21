@@ -158,6 +158,19 @@ def judge(command, lines):
             break
     if bad:
         return False, bad[:260]
+    # 兜底：Brigadier 解析失败时总会在下一行输出 "<--[HERE]" 指针（错误标题不一定是上面列出的文案，
+    # 例如 “Invalid hex color code”“Only one entity is allowed”“Can't find element …” 等）。
+    # 成功的指令或运行期提示（No player was found / That position is not loaded …）不会带该指针。
+    for i, l in enumerate(cleaned):
+        if '<--[HERE]' in l:
+            ptr = l.replace('<--[HERE]', '').strip()
+            snippet = ptr[-70:] if len(ptr) > 70 else ptr
+            head = cleaned[i - 1] if i > 0 and '<--[HERE]' not in cleaned[i - 1] else ''
+            # 上一行可能就是“错误标题 + 指针行”合在一起的情况，此时 head 视为空
+            if head.startswith('...') or ' <--' in head:
+                head = ''
+            text = (head + '（出错位置：…' + snippet + '）') if head else ('解析失败（出错位置：…' + snippet + '）')
+            return False, text[:260]
     useful = [l for l in cleaned if not any(n in l for n in NOISE)]
     msg = useful[-1] if useful else '服务端未输出错误（部分指令静默成功）'
     return True, msg[:240]

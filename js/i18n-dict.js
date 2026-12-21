@@ -834,6 +834,8 @@
 "给予告示牌物品 /give": "Give sign item (/give)",
 "要执行的指令（不需要斜杠）": "Command to execute (no slash needed)",
 "路径点实体（modify）": "Waypoint entity (modify)",
+"单个实体：玩家名、UUID 或只选中一个实体的选择器，如 @n（最近的实体）、@e[type=pig,limit=1]。": "A single entity: player name, UUID or a selector that picks exactly one entity, e.g. @n (nearest entity) or @e[type=pig,limit=1].",
+"6 位十六进制 RRGGBB，不带 #，例如 ffaa00（3 位 RGB 亦可）。": "6-digit hex RRGGBB without #, e.g. ffaa00 (3-digit RGB is also accepted).",
 "0 或留空 = 不限制数量。": "0 or blank = no count limit.",
 "1.21.12 不存在正式版": "1.21.12 has no release",
 "Glowing · 发光轮廓": "Glowing",

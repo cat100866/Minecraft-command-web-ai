@@ -103,22 +103,24 @@
     render() {
       const teamColors = ['white','orange','magenta','light_blue','yellow','lime','pink','gray','light_gray','cyan','purple','blue','brown','green','red','black'];
       return F.section('路径点操作', '', F.segment('act', '操作', [{ v: 'list', l: 'list · 列出路径点' }, { v: 'modify', l: 'modify · 修改路径点' }], 'list') +
-        F.text('target', '路径点实体（modify）', '@e[type=waypoint,limit=1]', { mono: true }) +
+        F.text('target', '路径点实体（modify）', '@n', { mono: true, help: '单个实体：玩家名、UUID 或只选中一个实体的选择器，如 @n（最近的实体）、@e[type=pig,limit=1]。' }) +
         F.segment('mtype', '修改内容', [{ v: 'color', l: 'color · 颜色' }, { v: 'style', l: 'style · 样式' }], 'color') +
         F.grid(F.segment('colorMode', '颜色方式', [{ v: 'team', l: '预设颜色' }, { v: 'hex', l: '十六进制颜色' }, { v: 'reset', l: '重置为默认' }], 'hex') +
           F.select('teamColor', '预设颜色', teamColors, 'gold') +
-          F.text('hex', '十六进制颜色', '#ffaa00', { mono: true, help: '格式 #RRGGBB，例如 #ffaa00。' }), 2) +
+          F.text('hex', '十六进制颜色', 'ffaa00', { mono: true, help: '6 位十六进制 RRGGBB，不带 #，例如 ffaa00（3 位 RGB 亦可）。' }), 2) +
         F.text('style', '样式资源 ID', 'minecraft:default', { mono: true, placeholder: '例如 minecraft:default 或数据包自定义样式' }) +
         F.segment('styleMode', '样式操作', [{ v: 'set', l: 'set · 设置样式' }, { v: 'reset', l: 'reset · 重置样式' }], 'set'), { icon: 'pin' });
     },
     build() {
       if (val('act', 'list') === 'list') return '/waypoint list';
-      const t = val('target', '@e[type=waypoint,limit=1]') || '@e[type=waypoint,limit=1]';
+      const t = val('target', '@n') || '@n';
       if (val('mtype', 'color') === 'color') {
         const cm = val('colorMode', 'hex');
         if (cm === 'reset') return `/waypoint modify ${t} color reset`;
         if (cm === 'team') return `/waypoint modify ${t} color ${val('teamColor', 'gold')}`;
-        return `/waypoint modify ${t} color hex ${val('hex', '#ffaa00') || '#ffaa00'}`;
+        // 26.4.1 要求 hex 颜色为不带 # 的 RRGGBB（3 位 RGB 也接受）
+        const hex = (val('hex', 'ffaa00') || 'ffaa00').trim().replace(/^#/, '').replace(/^0x/i, '');
+        return `/waypoint modify ${t} color hex ${hex}`;
       }
       return val('styleMode', 'set') === 'reset' ? `/waypoint modify ${t} style reset` : `/waypoint modify ${t} style set ${val('style', 'minecraft:default') || 'minecraft:default'}`;
     }
