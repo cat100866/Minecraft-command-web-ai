@@ -64,7 +64,8 @@
           F.text('legacyItem', '数字物品 ID', '264', { mono: true, help: '示例：264 = 钻石，276 = 钻石剑，1 = 石头。请按对应版本 ID 表填写。' }) +
           F.number('count', '数量', 1, { min: 1, max: 64 }), 2)) + target;
       }
-      const d = F.picker('item', 'item', '选择物品', 'minecraft:diamond_sword', { badge: '中 / 英搜索', help: '支持中文名、English Name 与物品 ID 搜索；1,686 件物品全部内置。' });
+      const itemCount = MC.pickerRows('item').length;
+      const d = F.picker('item', 'item', '选择物品', 'minecraft:diamond_sword', { badge: '中 / 英搜索', help: `支持中文名、English Name 与物品 ID 搜索；当前版本可用 ${itemCount.toLocaleString()} 件物品（已按版本过滤）。` });
       const quality = F.grid(
         F.number('count', '数量', 1, { min: 1, max: 6400, step: 1, help: modern ? '超出堆叠上限时指令会报错；可使用 /give 的分次给予。' : '1–64 为常规堆叠。' }) +
         F.text('name', '自定义名称', '', { placeholder: '例如：Excalibur（留空则不改名）', help: '自动转换为 JSON 文本组件。' }),

@@ -8,6 +8,17 @@
   let ov, modal, listEl, searchEl, titleEl, metaEl, footEl, sentinel, emptyEl, clearBtn;
   const S = { kind: '', rows: [], filtered: [], rendered: 0, sel: -1, onPick: null, optional: false, io: null, returnFocus: null };
   const CHUNK = 80;
+  const VERSIONED_KINDS = ['item', 'block', 'potion', 'attribute'];
+
+  function verTag() {
+    const st = MC.App && MC.App.state;
+    if (!st || !VERSIONED_KINDS.includes(S.kind)) return '';
+    const v = st.release || st.pid;
+    return v ? ` · ${v} 可用` : '';
+  }
+  function metaText() {
+    return `共 ${S.rows.length.toLocaleString()} 个可选${KIND_TITLE[S.kind] || '选项'}${verTag()}`;
+  }
 
   function build() {
     ov = document.createElement('div'); ov.className = 'picker-overlay hidden'; ov.id = 'picker-overlay';
@@ -40,7 +51,7 @@
     S.returnFocus = document.activeElement;
     titleEl.textContent = (opts.title || ('选择' + (KIND_TITLE[kind] || '选项')));
     ov.querySelector('#picker-icon').innerHTML = MC.icon(KIND_ICON[kind] || 'box', 18);
-    metaEl.textContent = `共 ${S.rows.length.toLocaleString()} 个可选${KIND_TITLE[kind] || '选项'}`;
+    metaEl.textContent = `共 ${S.rows.length.toLocaleString()} 个可选${KIND_TITLE[kind] || '选项'}${verTag()}`;
     const cur = MC.normId(opts.value || '');
     searchEl.value = '';
     clearBtn = null;
@@ -98,7 +109,7 @@
     listEl.innerHTML = ''; listEl.scrollTop = 0;
     emptyEl.classList.toggle('hidden', S.filtered.length > 0);
     if (q) metaEl.textContent = `“${searchEl.value.trim()}” 匹配 ${S.filtered.length.toLocaleString()} / ${S.rows.length.toLocaleString()} 项`;
-    else metaEl.textContent = `共 ${S.rows.length.toLocaleString()} 个可选${KIND_TITLE[S.kind] || '选项'}`;
+    else metaEl.textContent = metaText();
     renderMore();
     // 定位到当前值
     if (!q && cur) {
@@ -125,7 +136,8 @@
       const zh = S.kind === 'damage' ? pretty : (isSound || S.kind === 'particle' ? (r[2] || raw) : (r[1] || r[2] || raw));
       const en = r[2] || '';
       const enLine = S.kind === 'damage' ? (en ? '死亡消息：' + en : '') : (en && en !== zh ? en + ' · ' : '');
-      const since = r[3] ? `<span class="pr-since">${esc(r[3])}+</span>` : '';
+      const sinceRaw = MC.pickerSince ? MC.pickerSince(S.kind, r) : (typeof r[3] === 'string' ? r[3] : '');
+      const since = sinceRaw ? `<span class="pr-since">${esc(sinceRaw)}+</span>` : '';
       html.push(`<button type="button" class="picker-row" role="option" data-i="${i}"><span class="tile tile-${S.kind}">${MC.tileHtml(S.kind, raw)}</span>` +
         `<span class="pr-main"><span class="pr-zh">${esc(zh)}</span><span class="pr-en">${esc(enLine)}${esc(isSound || S.kind === 'particle' ? '' : 'minecraft:')}${esc(raw)}</span></span>${since}</button>`);
     }

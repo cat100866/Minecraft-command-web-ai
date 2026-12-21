@@ -119,13 +119,111 @@
     camera_distance: '1.21.6', waypoint_receive_range: '1.21.6', waypoint_transmit_range: '1.21.6',
     air_drag_modifier: '26.2', below_name_distance: '26.2', bounciness: '26.2', friction_modifier: '26.2', name_tag_distance: '26.2'
   };
+
+  // ── 物品 / 方块 / 药水的“最早加入版本” ──────────────────────────────────
+  // 26.4.1 数据把完整物品版本表挂在这两个注册表条目上：
+  //   entities 里的 item（掉落物实体）第 4 项 = { 物品 ID: 最早加入的正式版 }
+  //   items 里的 potion（药水物品）第 4 项 = { 药水 ID: 最早加入的正式版 }
+  const ITEM_SINCE = (() => {
+    const row = (D.entities || []).find(r => r[0] === 'item');
+    return row && row[3] && typeof row[3] === 'object' ? row[3] : {};
+  })();
+  const POTION_SINCE = (() => {
+    const row = (D.items || []).find(r => r[0] === 'potion');
+    return row && row[3] && typeof row[3] === 'object' ? row[3] : {};
+  })();
+  // 数据表把 1.14 之前就存在的物品统一记为 1.14（基线），不能因此把旧版物品全部隐藏。
+  // 但真正的 1.14 新增物（与 1.13.2 官方注册表逐项对比得出）在 1.13 及更早版本不存在，需要单独剔除。
+  const VERSION_BASELINE = '1.14';
+  const ADDED_IN_1_14 = new Set([
+    'acacia_sign','andesite_slab','andesite_stairs','andesite_wall','bamboo','barrel','bell','birch_sign',
+    'black_dye','blast_furnace','blue_dye','brick_wall','brown_dye','campfire','cartography_table','cat_spawn_egg',
+    'composter','cornflower','creeper_banner_pattern','crossbow','cut_red_sandstone_slab','cut_sandstone_slab',
+    'dark_oak_sign','diorite_slab','diorite_stairs','diorite_wall','end_stone_brick_slab','end_stone_brick_stairs',
+    'end_stone_brick_wall','fletching_table','flower_banner_pattern','fox_spawn_egg','globe_banner_pattern',
+    'granite_slab','granite_stairs','granite_wall','green_dye','grindstone','jigsaw','jungle_sign','lantern',
+    'leather_horse_armor','lectern','lily_of_the_valley','loom','mojang_banner_pattern','mossy_cobblestone_slab',
+    'mossy_cobblestone_stairs','mossy_stone_brick_slab','mossy_stone_brick_stairs','mossy_stone_brick_wall',
+    'nether_brick_wall','oak_sign','panda_spawn_egg','pillager_spawn_egg','polished_andesite_slab',
+    'polished_andesite_stairs','polished_diorite_slab','polished_diorite_stairs','polished_granite_slab',
+    'polished_granite_stairs','prismarine_wall','ravager_spawn_egg','red_dye','red_nether_brick_slab',
+    'red_nether_brick_stairs','red_nether_brick_wall','red_sandstone_wall','sandstone_wall','scaffolding',
+    'skull_banner_pattern','smithing_table','smoker','smooth_quartz_slab','smooth_quartz_stairs',
+    'smooth_red_sandstone_slab','smooth_red_sandstone_stairs','smooth_sandstone_slab','smooth_sandstone_stairs',
+    'smooth_stone_slab','spruce_sign','stone_brick_wall','stone_stairs','stonecutter','suspicious_stew',
+    'sweet_berries','trader_llama_spawn_egg','wandering_trader_spawn_egg','white_dye','wither_rose','yellow_dye'
+  ]);
+  // 按正式版细粒度排序（同一档案内也能区分 1.21.6 / 1.21.7 / 1.21.8 等补丁版本）
+  const RELEASE_RANK = (() => {
+    const map = {};
+    if (!MC.versions || !MC.versions.allReleases) return map;
+    MC.versions.allReleases().slice().reverse().forEach((r, i) => { map[r.release] = i + 1; });
+    return map;
+  })();
+  function versionAtLeast(cur, since) {
+    if (RELEASE_RANK[cur] != null && RELEASE_RANK[since] != null) return RELEASE_RANK[cur] >= RELEASE_RANK[since];
+    return !!(MC.versions && MC.versions.atLeast && MC.versions.atLeast(cur, since));
+  }
+  function availableSince(cur, since, id) {
+    if (!cur) return true;
+    if (id && ADDED_IN_1_14.has(id) && !versionAtLeast(cur, VERSION_BASELINE)) return false;
+    if (!since || since === VERSION_BASELINE) return true;
+    return versionAtLeast(cur, since);
+  }
+  // 方块注册表里有 157 个不可拾取/派生方块（墙上的告示牌、花盆、作物等），
+  // 用命名规则回溯到对应物品，从而继承其加入版本；回溯不到的技术方块视为始终存在。
+  const BLOCK_SINCE = {};
+  const BLOCK_ALIASES = {
+    candle_cake: ['candle'], beetroots: ['beetroot'], carrots: ['carrot'], potatoes: ['potato'],
+    lava_cauldron: ['cauldron'], water_cauldron: ['water_bucket'], powder_snow_cauldron: ['powder_snow_bucket'],
+    powder_snow: ['powder_snow_bucket'], frosted_ice: ['ice'], cave_vines: ['glow_berries'],
+    cave_vines_plant: ['glow_berries'], twisting_vines_plant: ['twisting_vines'], weeping_vines_plant: ['weeping_vines'],
+    kelp_plant: ['kelp'], cocoa: ['cocoa_beans'], melon_stem: ['melon_seeds'], pumpkin_stem: ['pumpkin_seeds'],
+    attached_melon_stem: ['melon'], attached_pumpkin_stem: ['pumpkin'], big_dripleaf_stem: ['big_dripleaf'],
+    pitcher_crop: ['pitcher_pod'], torchflower_crop: ['torchflower_seeds'], bamboo_sapling: ['bamboo'],
+    sweet_berry_bush: ['sweet_berries'], soul_fire: ['soul_sand'], wall_torch: ['torch'],
+    redstone_wire: ['redstone'], tripwire: ['string']
+  };
+  function blockSince(id) {
+    if (BLOCK_SINCE[id] !== undefined) return BLOCK_SINCE[id];
+    if (ITEM_SINCE[id]) return (BLOCK_SINCE[id] = ITEM_SINCE[id]);
+    const cands = (BLOCK_ALIASES[id] || []).slice();
+    const add = x => { if (x && x !== id) cands.push(x); };
+    let m;
+    if ((m = /^potted_(.+)$/.exec(id))) { add(m[1]); add(m[1].replace(/_bush$/, '')); }
+    if ((m = /^(.+)_wall_hanging_sign$/.exec(id))) add(m[1] + '_hanging_sign');
+    if ((m = /^(.+)_wall_sign$/.exec(id))) add(m[1] + '_sign');
+    if ((m = /^(.+)_wall_banner$/.exec(id))) add(m[1] + '_banner');
+    if ((m = /^(.+)_wall_torch$/.exec(id))) add(m[1] + '_torch');
+    if ((m = /^(.+)_wall_head$/.exec(id))) add(m[1] + '_head');
+    if ((m = /^(.+)_wall_skull$/.exec(id))) add(m[1] + '_skull');
+    if ((m = /^(.+)_candle_cake$/.exec(id))) { add(m[1] + '_candle'); add('candle_cake'); }
+    if ((m = /^attached_(.+)_stem$/.exec(id))) { add(m[1]); add(m[1] + '_stem'); }
+    if (/_coral_wall_fan$/.test(id)) { const base = id.replace(/_wall_fan$/, ''); add(base); add(base.replace(/^dead_/, '')); }
+    for (const c of cands) if (ITEM_SINCE[c]) return (BLOCK_SINCE[id] = ITEM_SINCE[c]);
+    return (BLOCK_SINCE[id] = '');
+  }
+  function sinceFor(kind, id) {
+    if (kind === 'item') return ITEM_SINCE[id] || '';
+    if (kind === 'potion') return POTION_SINCE[id] || '';
+    if (kind === 'block') return blockSince(id);
+    if (kind === 'attribute') return ATTR_SINCE[id] || '';
+    return '';
+  }
+  MC.itemSince = id => ITEM_SINCE[id] || '';
+  MC.pickerSince = function (kind, row) {
+    const id = String(row && row[0] || '');
+    const since = sinceFor(kind, id);
+    // 基线 1.14 无法区分“旧版已有”和“1.14 新增”，不显示角标；之后的版本都准确标注。
+    return since && since !== VERSION_BASELINE ? since : '';
+  };
   MC.pickerRows = function (kind) {
     const ix = indexOf(kind); if (!ix) return [];
-    if (kind === 'attribute' && MC.versions && MC.App && MC.App.state && MC.App.state.pid) {
-      const pid = MC.App.state.pid;
-      return ix.rows.filter(r => { const since = ATTR_SINCE[r[0]]; return !since || MC.versions.atLeast(pid, since); });
-    }
-    return ix.rows;
+    if (!['item', 'block', 'potion', 'attribute'].includes(kind)) return ix.rows;
+    const st = MC.App && MC.App.state;
+    const cur = (st && (st.release || st.pid)) || '';
+    if (!cur) return ix.rows;
+    return ix.rows.filter(r => availableSince(cur, sinceFor(kind, String(r[0])), String(r[0])));
   };
   MC.normId = (v) => String(v == null ? '' : v).trim().replace(/^minecraft:/, '');
 

@@ -92,7 +92,7 @@
       const leg = V.isLegacy(pid), modes = [{ v: 'replace', l: 'replace · 替换' }, { v: 'destroy', l: 'destroy · 破坏掉落' }, { v: 'keep', l: 'keep · 仅空气' }];
       if (V.atLeast(pid, '26.3')) modes.push({ v: 'strict', l: 'strict · 严格' });
       return F.section('位置与方块', '', F.coords('pos', '目标坐标', ['~', '~', '~']) +
-        F.grid(F.picker('block', 'block', '选择方块', 'minecraft:stone', { badge: '1,311 种方块' }) + F.segment('mode', '放置模式', modes, 'replace'), 2) +
+        F.grid(F.picker('block', 'block', '选择方块', 'minecraft:stone', { badge: MC.pickerRows('block').length.toLocaleString() + ' 种方块' }) + F.segment('mode', '放置模式', modes, 'replace'), 2) +
         (leg ? F.note('旧版 1.8 – 1.12 的 /setblock 使用方块数字数据值，这里仅生成基础形态，不附加方块状态。', 'info') :
           F.textarea('nbt', '方块实体 NBT（可选）', '', { mono: true, rows: 2, placeholder: '{Items:[],Lock:"locked"}', optional: true, help: '仅对箱子、告示牌、命令方块等方块实体有效；填写时请包含花括号。' })), { icon: 'block' }) +
         (leg ? '' : F.section('方块状态', '根据所选方块自动列出全部可用状态。', `<div id="bs-box" data-source="block" class="bs-box"></div>`, { icon: 'layers' }));
