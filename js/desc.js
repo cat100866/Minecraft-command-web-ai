@@ -638,11 +638,35 @@
     for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const c = S.px[y * 16 + x]; if (c) { g.fillStyle = c; g.fillRect(x, y, 1, 1); } }
     return cv;
   }
+  // 8×8 低分辨率衍生贴图（共享调色板 + 每图 64 字节索引），未命中时回退到上面的程序化绘制
+  let lowPalette = null;
+  function tileLowUrl(kind, raw) {
+    const T = MC.itemTiles;
+    if (!T || !T.map || !T.palette) return '';
+    const b64 = T.map[kind + ':' + MC.normId(raw)];
+    if (!b64) return '';
+    if (!lowPalette) lowPalette = atob(T.palette);
+    const idx = atob(b64);
+    const cv = document.createElement('canvas'); cv.width = cv.height = 8;
+    const g = cv.getContext('2d'), im = g.createImageData(8, 8);
+    for (let i = 0; i < 64; i++) {
+      const p = idx.charCodeAt(i) * 4, q = i * 4;
+      im.data[q] = lowPalette.charCodeAt(p);
+      im.data[q + 1] = lowPalette.charCodeAt(p + 1);
+      im.data[q + 2] = lowPalette.charCodeAt(p + 2);
+      im.data[q + 3] = lowPalette.charCodeAt(p + 3);
+    }
+    g.putImageData(im, 0, 0);
+    const out = document.createElement('canvas'); out.width = out.height = 32;
+    const g2 = out.getContext('2d'); g2.imageSmoothingEnabled = false;
+    g2.drawImage(cv, 0, 0, 32, 32);
+    return out.toDataURL('image/png');
+  }
   const tileCache = new Map();
   function tileUrl(kind, raw) {
     const key = kind + ':' + raw; let u = tileCache.get(key);
     if (u) return u;
-    try { u = toCanvas(draw(kind, String(raw))).toDataURL('image/png'); } catch (e) { u = ''; }
+    try { u = tileLowUrl(kind, raw) || toCanvas(draw(kind, String(raw))).toDataURL('image/png'); } catch (e) { u = ''; }
     tileCache.set(key, u); return u;
   }
   MC.tileUrl = tileUrl;

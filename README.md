@@ -255,6 +255,7 @@ All 36 profiles (covering every release from 1.2.5 to 26.4.1) have now been exer
 
 ## Changelog
 
+- **2026-12-22 — Fixed all pixel textures with 8×8 low-resolution derived icons.** Item, block, entity, effect and particle icons now use 8×8 downscaled and color-quantized derivatives built from 26.4.1 assets (3,287 entries) instead of procedural placeholders; no original 16×16 textures are bundled, and the UI, layout and line icons remain unchanged.
 - **2026-12-21 — Added more languages.** The website and this README are now bilingual: an `EN / 中文` switch in the top bar translates the whole interface (menus, generator, pickers with English-primary rows, wizards, settings, AI chat and error messages) and the choice is remembered in `localStorage` (`mcgen.lang.v1`); the AI assistant replies in English when the English UI is active, and this README gained a full English version plus this changelog.
 - **2026-12-21 — Version-aware registry pickers.** Items, blocks and potions are filtered by version, and attributes by version (32 / 35 / 40 entries), so 1.21.5 no longer offers 1.21.9 “The Copper Age” blocks such as copper stairs.
 
@@ -510,3 +511,9 @@ cpolar http 8790
 - 命令树向导无需逐个编写：只要 `command-tree.js` 中存在该指令的节点，`MC.installTreeCommands()` 会自动为它挂上向导。
 - 默认配置：编辑 `config.json`；浏览器里保存过的设置（`localStorage`）优先于 `config.json`，可在设置弹窗里「恢复默认」。
 - 新增界面文案与英文：在 `js/i18n-dict.js` 的 `MC.i18nEn` 中按「中文原文 → English」补词条；带动态数字 / 版本的句式写在 `js/i18n.js` 的 `RULES` 里。避免翻译的节点加 `data-no-i18n`（或类名 `no-i18n`）；版本代号映射写在 `MC.i18nCodenames`。
+
+---
+
+## Changelog
+
+- **2026-12-22 — Fixed all pixel textures with 8×8 low-resolution derived icons.** Item, block, entity, effect and particle icons now use 8×8 downscaled and color-quantized derivatives built from 26.4.1 assets (3,287 entries) instead of procedural placeholders; no original 16×16 textures are bundled, and the UI, layout and line icons remain unchanged.
