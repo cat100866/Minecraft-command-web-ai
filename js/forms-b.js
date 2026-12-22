@@ -67,7 +67,8 @@
       if (checked('persist')) n.push('PersistenceRequired:1b');
       const hpRaw = val('health', ''), hp = hpRaw === '' ? null : Number(hpRaw);
       if (hp !== null && Number.isFinite(hp) && hp > 0) {
-        if (V.isLegacy(pid)) n.push(`Attributes:[{Name:"minecraft:generic.max_health",Base:${hp}d}]`);
+        // 1.21（24w18a）起实体属性 NBT 改为小写 attributes:[{id,base}]；此前为 Attributes:[{Name,Base}]
+        if (V.before(pid, '1.21')) n.push(`Attributes:[{Name:"minecraft:generic.max_health",Base:${hp}d}]`);
         else n.push(`attributes:[${C.nbtAttrEntry('max_health', hp, pid)}]`);
         n.push(`Health:${hp}f`);
       }
@@ -248,16 +249,20 @@
     build() { return `/placefeature ${val('feature', 'minecraft:trees_oak') || 'minecraft:trees_oak'} ${coords('pos', '~ ~ ~')}`; }
   });
   MC.defCmd({
-    id: 'replaceitem', cat: 'item', icon: 'box', name: '替换物品栏（旧版）', usage: '/replaceitem entity <目标> <槽位> <物品> [数量]', since: '1.13', removed: '1.17',
-    desc: '1.13 – 1.16.5 的物品栏替换指令，1.17 起由 /item replace 取代。',
-    render() {
-      return F.section('替换物品栏', '', F.grid(F.segment('rtype', '目标类型', [{ v: 'entity', l: 'entity · 实体' }, { v: 'block', l: 'block · 方块（容器）' }], 'entity') +
-        F.text('target', '实体选择器 / 方块坐标', '@s', { mono: true, help: 'entity 模式填选择器，block 模式填坐标如 ~ ~ ~。' }), 2) +
-        F.grid(F.text('slot', '槽位', 'weapon.mainhand', { mono: true, list: 'slot-list', help: '例如 weapon.mainhand、armor.head、inventory.0、container.0。' }) +
+    id: 'replaceitem', cat: 'item', icon: 'box', name: '替换物品栏（旧版）', usage: '/replaceitem entity <目标> <槽位> <物品> [数量]', since: '1.8', removed: '1.17',
+    desc: '1.8 – 1.16.5 的物品栏替换指令；1.8 – 1.12.2 用 slot.container.0 等槽位写法，1.13 起用 weapon.mainhand 等名称；1.17 起由 /item replace 取代。',
+    render(pid) {
+      const oldSlot = V.before(pid, '1.13');
+      return F.section('替换物品栏', oldSlot ? '1.8 – 1.12.2 的槽位必须写成 slot.<类型>.<编号>；weapon.mainhand 是 1.13 才加入的。' : '', F.grid(F.segment('rtype', '目标类型', [{ v: 'entity', l: 'entity · 实体' }, { v: 'block', l: 'block · 方块（容器）' }], 'entity') +
+        F.text('target', '实体选择器 / 方块坐标', V.selfSel(pid), { mono: true, help: 'entity 模式填选择器（@s 仅 1.12+），block 模式填坐标如 ~ ~ ~。' }), 2) +
+        F.grid(F.text('slot', '槽位', oldSlot ? 'slot.container.0' : 'weapon.mainhand', oldSlot ? { mono: true, help: '例如 slot.container.0、slot.hotbar.0、slot.inventory.0、slot.armor.head。' } : { mono: true, list: 'slot-list', help: '例如 weapon.mainhand、armor.head、inventory.0、container.0。' }) +
           F.picker('item', 'item', '物品', 'minecraft:diamond_sword'), 2) +
         F.number('count', '数量', 1, { min: 1, max: 64 }), { icon: 'box' });
     },
-    build() { return `/replaceitem ${val('rtype', 'entity')} ${val('target', '@s')} ${val('slot', 'weapon.mainhand')} ${val('item', 'minecraft:diamond_sword')} ${Math.max(1, Math.floor(Number(val('count', '1')) || 1))}`; }
+    build(pid) {
+      const dftSlot = V.before(pid, '1.13') ? 'slot.container.0' : 'weapon.mainhand';
+      return `/replaceitem ${val('rtype', 'entity')} ${val('target', V.selfSel(pid))} ${val('slot', dftSlot)} ${val('item', 'minecraft:diamond_sword')} ${Math.max(1, Math.floor(Number(val('count', '1')) || 1))}`;
+    }
   });
 
   // ══════════ /time ══════════
@@ -271,10 +276,15 @@
             F.segment('action', '操作', [{ v: 'set', l: 'set · 设置' }, { v: 'add', l: 'add · 增加' }], 'set') +
             F.number('value', '刻数 / 增量', 1000, { min: 0, max: 24000 }), 2), { icon: 'clock' });
         }
+        const acts = [{ v: 'set', l: 'set · 设置' }, { v: 'add', l: 'add · 增加' }];
+        if (V.atLeast(pid, 'legacy-1.8')) acts.push({ v: 'query', l: 'query · 查询' }); // 1.8 14w29a 加入
+        const qTypes = [{ v: 'daytime', l: 'daytime · 当天时间' }, { v: 'gametime', l: 'gametime · 世界总刻数' }];
+        if (V.atLeast(pid, 'legacy-1.9')) qTypes.push({ v: 'day', l: 'day · 已过天数' }); // 1.9 15w49b 加入
         return F.section(V.before(pid, 'legacy-1.7') ? '旧版时间（1.3 – 1.6）' : '旧版时间（1.7 – 1.12）', (V.before(pid, 'legacy-1.7') ? '1.3 – 1.6 的 day = 0 刻、night = 12500 刻；' : '1.7 起 day = 1000 刻、night = 13000 刻；') + '/time set <day|night|数字> 或 /time add <刻>；1.8 起支持 /time query。', F.grid(
-          F.segment('action', '操作', [{ v: 'set', l: 'set · 设置' }, { v: 'add', l: 'add · 增加' }], 'set') +
+          F.segment('action', '操作', acts, 'set') +
           F.select('marker', '时间', [{ v: 'day', l: 'day · 白天' }, { v: 'night', l: 'night · 夜晚' }, { v: 'number', l: '指定刻数（0–24000）' }], 'day'), 2) +
-          F.number('value', '刻数 / 增量', 1000, { min: 0, max: 24000 }), { icon: 'clock' });
+          F.grid(F.number('value', '刻数 / 增量', 1000, { min: 0, max: 24000 }) +
+            (V.atLeast(pid, 'legacy-1.8') ? F.select('qLegacy', 'query 目标', qTypes, 'daytime') : ''), 2), { icon: 'clock' });
       }
       const actions = [{ v: 'set', l: 'set · 设置' }, { v: 'add', l: 'add · 增加' }, { v: 'query', l: 'query · 查询' }];
       if (clocked) actions.push({ v: 'pause', l: 'pause · 暂停' }, { v: 'resume', l: 'resume · 恢复' }, { v: 'rate', l: 'rate · 速率' });
@@ -291,6 +301,7 @@
       const action = val('action', 'set');
       if (V.isLegacy(pid)) {
         if (action === 'add') return `/time add ${Math.max(0, Math.floor(Number(val('value', '1000')) || 0))}`;
+        if (action === 'query' && V.atLeast(pid, 'legacy-1.8')) return `/time query ${val('qLegacy', 'daytime')}`;
         const m = val('marker', 'day');
         const num = Math.max(0, Math.floor(Number(val('value', '1000')) || 0));
         return `/time set ${pid === 'legacy-1.0' || m === 'number' ? num : m}`;
@@ -303,7 +314,7 @@
       }
       if (action === 'add') return `${pre} add ${Math.max(0, Math.floor(Number(val('value', '1000')) || 0))}`;
       if (action === 'query') return `${pre} query ${val('queryType', clocked ? 'gametime' : 'daytime')}`;
-      if (action === 'rate') return `/time rate ${Number(val('rate', '1')) || 1}`;
+      if (action === 'rate') return `${pre} rate ${Number(val('rate', '1')) || 1}`;
       return `${pre} ${action}`;
     }
   });

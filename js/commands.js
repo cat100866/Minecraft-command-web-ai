@@ -29,7 +29,7 @@
   function $el(name, scope) { scope = scope || root(); return scope ? scope.querySelector('[name="' + name + '"]') : null; }
   const val = (name, d = '') => { const e = $el(name); return e ? String(e.value).trim() : d; };
   const checked = (name) => { const e = $el(name); return !!(e && e.checked); };
-  const coords = (name, d) => { const p = ['x','y','z'].map(a => val(name + '.' + a, '')); return p.every(x => x === '') ? (d || '~ ~ ~') : p.map(x => x === '' ? '~' : x).join(' '); };
+  const coords = (name, d) => { const p = ['x','y','z'].map(a => val(name + '.' + a, '')); return p.every(x => x === '') ? (d === undefined ? '~ ~ ~' : d) : p.map(x => x === '' ? '~' : x).join(' '); };
   const vec2 = (name, d) => { const p = ['x','z'].map(a => val(name + '.' + a, '')); return p.every(x => x === '') ? (d || '~ ~') : p.map(x => x === '' ? '~' : x).join(' '); };
 
   // ── 表单组件 HTML ──
@@ -117,10 +117,10 @@
     },
     enchMap(rows) { return '{' + rows.map(r => r.id.replace(/^minecraft:/, '') + ':' + r.lvl).join(',') + '}'; },
     enchNbt(rows) { return '[' + rows.map(r => `{id:"minecraft:${r.id.replace(/^minecraft:/,'')}",lvl:${r.lvl}}`).join(',') + ']'; },
-    // 1.9 – 1.13.2 的 SNBT 只接受双引号字符串（1.14 起恢复单引号；1.8 及更早只认单引号）
+    // 1.14（19w08a）起 SNBT 才支持单引号，此前一律只用双引号
     snbt(pid, s) {
       s = String(s == null ? '' : s);
-      if (MC.versions.atLeast(pid, '1.9') && MC.versions.before(pid, '1.14')) {
+      if (MC.versions.before(pid, '1.14')) {
         return '"' + s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t') + '"';
       }
       return F.snbt(s);
@@ -162,14 +162,18 @@
       if (C.ENTITY_OLD[k]) return C.ENTITY_OLD[k];
       return k.split('_').filter(Boolean).map(s => s.charAt(0).toUpperCase() + s.slice(1)).join('');
     },
-    jsonText(s) { return JSON.stringify({ text: String(s) }); },
+    // 1.21.5（25w02a）起文本组件改为 SNBT 传入命令，此前为 JSON 字符串
+    jsonText(pid, s) { return MC.versions.atLeast(pid, '1.21.5') ? `{text:${F.snbt(s)}}` : JSON.stringify({ text: String(s) }); },
     // 文本组件：spec = { text, color?, underlined?, click?, hover?, extra?:[spec] }
     // 1.21.5 起，NBT/SNBT 里的文本组件改为结构化写法（click_event / hover_event）；
     // 之前的版本在 NBT 里仍写 JSON 字符串（clickEvent / hoverEvent）。
     compJson(pid, spec) {
       const o = { text: String(spec.text == null ? '' : spec.text) };
       if (spec.color) o.color = spec.color;
+      if (spec.bold) o.bold = true;
+      if (spec.italic) o.italic = true;
       if (spec.underlined) o.underlined = true;
+      if (spec.strikethrough) o.strikethrough = true;
       if (spec.click) o.clickEvent = { action: 'run_command', value: spec.click };
       if (spec.hover) o.hoverEvent = MC.versions.atLeast(pid, '1.16') ? { action: 'show_text', contents: spec.hover } : { action: 'show_text', value: spec.hover };
       if (spec.extra && spec.extra.length) o.extra = spec.extra.map(x => C.compJson(pid, x));
@@ -178,9 +182,12 @@
     compSnbt(spec) {
       const p = [`text:${F.snbt(spec.text == null ? '' : spec.text)}`];
       if (spec.color) p.push(`color:${F.snbt(spec.color)}`);
+      if (spec.bold) p.push('bold:1b');
+      if (spec.italic) p.push('italic:1b');
       if (spec.underlined) p.push('underlined:1b');
+      if (spec.strikethrough) p.push('strikethrough:1b');
       if (spec.click) p.push(`click_event:{action:'run_command',command:${F.snbt(spec.click)}}`);
-      if (spec.hover) p.push(`hover_event:{action:'show_text',value:${F.snbt(spec.hover)}}`);
+      if (spec.hover) p.push(`hover_event:{action:'show_text',text:${F.snbt(spec.hover)}}`);
       if (spec.extra && spec.extra.length) p.push(`extra:[${spec.extra.map(x => C.compSnbt(x)).join(',')}]`);
       return `{${p.join(',')}}`;
     },
@@ -201,7 +208,7 @@
     // 属性 NBT 条目（用于召唤物 Attributes）
     nbtAttrEntry(id, base, pid) {
       const attr = C.attrId(id, pid);
-      if (MC.versions.atLeast(pid, '1.20.5')) return `{id:"${attr}",base:${Number(base)}}`;
+      if (MC.versions.atLeast(pid, '1.21')) return `{id:"${attr}",base:${Number(base)}}`;
       return `{Name:"${attr}",Base:${Number(base)}d}`;
     },
     // 旧版 give 是否可用

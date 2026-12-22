@@ -67,7 +67,7 @@ server/
 | 1.13 → 1.20.4 | 1.13, 1.13.1, 1.14, 1.15, 1.16, 1.17, 1.18, 1.18.2, 1.19, 1.19.3, 1.19.4, 1.20, 1.20.2, 1.20.3 | Flattening, NBT right after the item (`item{NBT}`), `execute … run`, new commands such as `item` / `loot` / `place` / `fillbiome` / `ride` |
 | 1.20.5 → 1.21.4 | 1.20.5, 1.21, 1.21.2, 1.21.4 | Data components `item[...]`, `attribute_modifiers` lists, attribute IDs without the `generic.` prefix, `custom_model_data` float/string map, `item_model` |
 | 1.21.5 → 1.21.11 | 1.21.5, 1.21.6, 1.21.9, 1.21.11 | `click_event:{action,command}`, **structured text components inside NBT/SNBT** (`custom_name={text:…}`, `pages:[{text:…}]`), dialog / waypoint / fetchprofile / stopwatch commands, snake_case gamerules |
-| 26.x | 26.1, 26.2, 26.3, 26.4 | `/swing`, world clock, `/unpublish`, `/compute`, `/posteffect`, `/item` slot source; **5 attributes added in 26.2** (`air_drag_modifier`, `bounciness`, `friction_modifier`, `name_tag_distance`, `below_name_distance`). The attribute picker is filtered per version (32 in 1.21.2–1.21.5, 35 in 1.21.6–26.1, 40 in 26.2+) |
+| 26.x | 26.1, 26.2, 26.3, 26.4 | `/swing`, world clock, `/compute`, `/posteffect`, `/item` slot source; **5 attributes added in 26.2** (`air_drag_modifier`, `bounciness`, `friction_modifier`, `name_tag_distance`, `below_name_distance`). The attribute picker is filtered per version (32 in 1.21.2–1.21.5, 35 in 1.21.6–26.1, 40 in 26.2+) |
 
 Once you pick a profile and a release on the home page you enter that release's generator, and **the command list, form fields and generated syntax all switch to that version** (e.g. 1.12.2 `/give`, 1.20.4 NBT syntax and 1.21.11 snake_case gamerules are never mixed).
 
@@ -77,7 +77,7 @@ Once you pick a profile and a release on the home page you enter that release's 
 
 - **59 dedicated forms**: `give / setblock / fill / clone / summon / effect / enchant / attribute / clear / experience / gamemode / difficulty / teleport / spawnpoint / setworldspawn / damage / ride / rotate / spreadplayers / tag / item / data / execute / loot / random / tick / schedule / function / return / title / tellraw / particle / playsound / stopsound / time / weather / gamerule / locate / locatebiome / placefeature / place / fillbiome / replaceitem / waypoint / dialog / stopwatch / swing / fetchprofile / toggledownfall / achievement / blockdata / entitydata / testfor / testforblock / testforblocks / stats / selector …`
 - **5 tool forms**: `itemmodel` (item models), `book` (written books and **command books**: pages split by `---`, each page is text or carries a button bound to a `run_command` click event executed as the clicker), `sign` (commands embedded in signs, as `/setblock` or `/give`), `drop` (loot drops), `selector` (target selectors copied as a snippet or embedded elsewhere).
-- **44 command-tree wizards**: `forceload / advancement / ban / ban-ip / banlist / bossbar / compute / datapack / debug / deop / help / jfr / kick / kill / list / me / msg / tell / op / pardon / pardon-ip / perf / posteffect / publish / recipe / reload / save-all / save-off / save-on / say / scoreboard / seed / setidletimeout / spectate / stop / team / teammsg / test / transfer / trigger / unpublish / version / whitelist / worldborder`. Wizards walk the official Brigadier command tree step by step (sub-command buttons, argument cards, breadcrumb back), choosing an appropriate control per argument type (registry picker, entity selector, coordinates, enum dropdown, etc.).
+- **43 command-tree wizards**: `forceload / advancement / ban / ban-ip / banlist / bossbar / compute / datapack / debug / deop / help / jfr / kick / kill / list / me / msg / tell / op / pardon / pardon-ip / perf / posteffect / publish / recipe / reload / save-all / save-off / save-on / say / scoreboard / seed / setidletimeout / spectate / stop / team / teammsg / test / transfer / trigger / version / whitelist / worldborder`. Wizards walk the official Brigadier command tree step by step (sub-command buttons, argument cards, breadcrumb back), choosing an appropriate control per argument type (registry picker, entity selector, coordinates, enum dropdown, etc.).
 
 ### Pickers (swipe + search)
 
@@ -171,7 +171,7 @@ The "Validate syntax" button at the bottom-right of the generator preview sends 
 - Default URL: `http://127.0.0.1:8765/validate` (editable in the settings modal or via `validate.url` in `config.json`).
 - The validator only bundles a **26.4.1** server: validating another version shows "only 26.4.1 is supported" instead of a misleading error.
 - Snippets such as `@e[type=zombie]` (a picker fragment rather than a full `/…` command) are not sent.
-- `publish` / `unpublish` only exist on the integrated singleplayer server and cannot be validated on a dedicated server; the UI explains this.
+- `publish` only exists on the integrated singleplayer server and cannot be validated on a dedicated server; the UI explains this.
 
 ---
 
@@ -215,7 +215,7 @@ Issues fixed during this traversal:
 - `/locate`: 1.16–1.18.1 uses lowercase structure names without a namespace (e.g. `village`); namespaced IDs are accepted from 1.18.2 onwards.
 - 1.2.5: `/time set` only accepts numeric ticks; `/xp <player> <level>` has reversed argument order; `/tp` only supports player-to-player (`/tp A B`); default targets such as `/give` are player names (1.2.5 has no `@p/@s` selectors).
 - `/fill`, `/setblock`, `/clone filtered` and `/testforblock` map common modern block names back to pre-1.13 IDs (e.g. `stone_bricks → stonebrick`).
-- `/ban-ip` and `/pardon-ip` example arguments are IP addresses; `/publish` and `/unpublish` notes state that they only work on the integrated server.
+- `/ban-ip` and `/pardon-ip` example arguments are IP addresses; the `/publish` note states that it only works on the integrated server.
 - On 1.12 and earlier `/gamemode` requires a target player (legacy versions do not default to yourself): the field is required with `@p` as default and outputs legacy mode abbreviations `s/c/a/sp`.
 - On 1.12 and earlier `/kill` requires a target: the wizard fills in `@s` by default, producing `/kill @s`.
 - `/testfor` `type=` needs capitalised legacy entity names on 1.8–1.10: those profiles default to `@e[type=Zombie]` and convert selector `type=zombie` etc. to `type=Zombie`.
@@ -257,7 +257,7 @@ All 37 profiles (covering every release from 1.0 to 26.4.1) have now been exerci
 
 ## Changelog
 
-- **2026-12-22 — Command availability verified per release against official servers.** All 37 profiles (1.0–26.4.1) were re-verified against the matching official Java server `help` output for every release family (40 measured versions from 1.2.5 to 26.4.4); the per-version command sets in `js/versions.js` now match the server lists item by item (1.4.2 is its own profile `legacy-1.4.2` adding `/clear`, `/tell`, `/weather`, `/gamerule`, `/spawnpoint`, `/difficulty`; 1.13.1 adds `forceload`; 1.13.2 adds `loot`/`schedule`/`teammsg`; 1.21.2 adds `rotate`; 1.21.5 adds `test`; 1.21.6 adds `dialog`/`version`/`waypoint`; 1.21.9 adds `fetchprofile`; 1.21.11 adds `stopwatch`; 26.1 adds `swing`; 26.3 adds `compute`/`posteffect`; `/unpublish` was removed because it is absent from the 26.2/26.4 server command lists). Legacy syntax generation was fixed to match real servers: numeric `gamemode`/`difficulty`/`enchant`/`effect`/`xp`/`time` values, `/give` with numeric item IDs and player-name targets on 1.4.2 and earlier (no `@p` selectors), version-specific `/clear`/`/xp`/`/title`/`/playsound`/`/execute` sub-forms, and `/kill` requiring a target before 1.13.
+- **2026-12-22 — Command availability verified per release against official servers; full command-format audit.** All 37 profiles (1.0–26.4.1) were re-verified against the matching official Java server `help` output for every release family (48 measured releases from 1.2.5 to 26.4.1); the per-version command sets in `js/versions.js` now match the server lists item by item (1.4.2 is its own profile `legacy-1.4.2` adding `/clear`, `/tell`, `/weather`, `/gamerule`, `/spawnpoint`, `/difficulty`; 1.13.1 adds `forceload`; 1.13.2 adds `loot`/`schedule`/`teammsg`; 1.21.2 adds `rotate`; 1.21.5 adds `test`; 1.21.6 adds `dialog`/`version`/`waypoint`; 1.21.9 adds `fetchprofile`; 1.21.11 adds `stopwatch`; 26.1 adds `swing`; 26.3 adds `compute`/`posteffect`; `/unpublish` was removed because it is absent from the 26.2/26.4 server command lists). Legacy syntax generation was fixed to match real servers: numeric `gamemode`/`difficulty`/`enchant`/`effect`/`xp`/`time` values, `/give` with numeric item IDs and player-name targets on 1.4.2 and earlier (no `@p` selectors), version-specific `/clear`/`/xp`/`/title`/`/playsound`/`/execute` sub-forms, and `/kill` requiring a target before 1.13. A full format audit of every command form then fixed: `/experience query` emitting an unsupported numeric amount; `/spreadplayers under` gated to 1.16+ and placed before `<respectTeams>`; `/time of <clock> rate` keeping the clock prefix on 26.1+; `/execute if data` requiring a non-empty NBT path; `/summon` entity attribute NBT switching from `Attributes`/`Name`/`Base` to `attributes`/`id`/`base` at 1.21 (with `generic.` prefixes removed at 1.21.2); `/data merge` default `CustomName` switching from a JSON string to structured SNBT at 1.21.5; single-yaw `<angle>` labels for `/spawnpoint` and `/setworldspawn`; `/title` version hints; `NoGravity` gated to 1.9+; and `/execute` no longer emitting a redundant `positioned ~ ~ ~`. Default generation was re-audited across all 37 profiles (2,651 commands, 0 errors).
 - **2026-12-22 — Fixed all pixel textures with 8×8 low-resolution derived icons.** Item, block, entity, effect and particle icons now use 8×8 downscaled and color-quantized derivatives built from 26.4.1 assets (3,287 entries) instead of procedural placeholders; no original 16×16 textures are bundled, and the UI, layout and line icons remain unchanged.
 - **2026-12-21 — Added more languages.** The website and this README are now bilingual: an `EN / 中文` switch in the top bar translates the whole interface (menus, generator, pickers with English-primary rows, wizards, settings, AI chat and error messages) and the choice is remembered in `localStorage` (`mcgen.lang.v1`); the AI assistant replies in English when the English UI is active, and this README gained a full English version plus this changelog.
 - **2026-12-21 — Version-aware registry pickers.** Items, blocks and potions are filtered by version, and attributes by version (32 / 35 / 40 entries), so 1.21.5 no longer offers 1.21.9 “The Copper Age” blocks such as copper stairs.
@@ -331,7 +331,7 @@ server/
 | 1.13 → 1.20.4 | 1.13、1.13.1、1.14、1.15、1.16、1.17、1.18、1.18.2、1.19、1.19.3、1.19.4、1.20、1.20.2、1.20.3 | 扁平化、NBT 紧跟物品（`item{NBT}`）、`execute … run`、`item` / `loot` / `place` / `fillbiome` / `ride` 等新指令 |
 | 1.20.5 → 1.21.4 | 1.20.5、1.21、1.21.2、1.21.4 | 数据组件 `item[...]`、`attribute_modifiers` 列表、属性 ID 去 `generic.` 前缀、`custom_model_data` 浮点/字符串复合映射、`item_model` |
 | 1.21.5 → 1.21.11 | 1.21.5、1.21.6、1.21.9、1.21.11 | `click_event:{action,command}`、**NBT/SNBT 内文本组件改为结构化写法**（`custom_name={text:…}`、`pages:[{text:…}]`）、对话 / 路标 / 个人资料 / 秒表指令、游戏规则改为 snake_case |
-| 26.x | 26.1、26.2、26.3、26.4 | `/swing`、世界时钟、`/unpublish`、`/compute`、`/posteffect`、`/item` 槽位来源；**26.2 起新增 5 个属性**（`air_drag_modifier`、`bounciness`、`friction_modifier`、`name_tag_distance`、`below_name_distance`），属性选择器已按版本过滤（1.21.2–1.21.5 为 32 种，1.21.6–26.1 为 35 种，26.2+ 为 40 种） |
+| 26.x | 26.1、26.2、26.3、26.4 | `/swing`、世界时钟、`/compute`、`/posteffect`、`/item` 槽位来源；**26.2 起新增 5 个属性**（`air_drag_modifier`、`bounciness`、`friction_modifier`、`name_tag_distance`、`below_name_distance`），属性选择器已按版本过滤（1.21.2–1.21.5 为 32 种，1.21.6–26.1 为 35 种，26.2+ 为 40 种） |
 
 在首页选择档案与版本后即进入该版本的生成器，**后续所有指令列表、表单字段与生成语法都会切换到该版本**（例如 1.12.2 的 `/give`、1.20.4 的 NBT 写法、1.21.11 的 snake_case 规则名互不混用）。
 
@@ -341,7 +341,7 @@ server/
 
 - **59 个专属表单**：`give / setblock / fill / clone / summon / effect / enchant / attribute / clear / experience / gamemode / difficulty / teleport / spawnpoint / setworldspawn / damage / ride / rotate / spreadplayers / tag / item / data / execute / loot / random / tick / schedule / function / return / title / tellraw / particle / playsound / stopsound / time / weather / gamerule / locate / locatebiome / placefeature / place / fillbiome / replaceitem / waypoint / dialog / stopwatch / swing / fetchprofile / toggledownfall / achievement / blockdata / entitydata / testfor / testforblock / testforblocks / stats / selector …`
 - **5 个工具型表单**：`itemmodel`（物品模型）、`book`（成书 / **指令书**：按 `---` 分页，可为整页文字或追加按钮绑定 `run_command` 点击指令，点击后以点击者身份执行）、`sign`（告示牌内嵌指令，`/setblock` 与 `/give` 两种形态）、`drop`（战利品掉落物）、`selector`（目标选择器，可复制为片段或嵌入其他指令）。
-- **44 个命令树向导**：`forceload / advancement / ban / ban-ip / banlist / bossbar / compute / datapack / debug / deop / help / jfr / kick / kill / list / me / msg / tell / op / pardon / pardon-ip / perf / posteffect / publish / recipe / reload / save-all / save-off / save-on / say / scoreboard / seed / setidletimeout / spectate / stop / team / teammsg / test / transfer / trigger / unpublish / version / whitelist / worldborder`。向导按官方的 Brigadier 命令树逐步展开（子指令按钮 + 参数卡片 + 面包屑回退），参数会按类型给出合适的控件（注册表选择器、实体选择器、坐标、枚举下拉等）。
+- **43 个命令树向导**：`forceload / advancement / ban / ban-ip / banlist / bossbar / compute / datapack / debug / deop / help / jfr / kick / kill / list / me / msg / tell / op / pardon / pardon-ip / perf / posteffect / publish / recipe / reload / save-all / save-off / save-on / say / scoreboard / seed / setidletimeout / spectate / stop / team / teammsg / test / transfer / trigger / version / whitelist / worldborder`。向导按官方的 Brigadier 命令树逐步展开（子指令按钮 + 参数卡片 + 面包屑回退），参数会按类型给出合适的控件（注册表选择器、实体选择器、坐标、枚举下拉等）。
 
 ### 选择器（滑动 + 搜索）
 
@@ -435,7 +435,7 @@ cpolar http 8790
 - 默认地址：`http://127.0.0.1:8765/validate`（可在设置弹窗修改，或改 `config.json` 的 `validate.url`）。
 - 验证服务只内置 **26.4.1** 服务端：验证其他版本时界面会直接提示「仅支持 26.4.1」，不会误报。
 - 预览区是选择器片段（如 `@e[type=zombie]`）、不是以 `/` 开头的完整指令时不会发送验证。
-- `publish` / `unpublish` 仅在单人游戏内置服务端有效，专用服务端无法验证，界面会给出说明。
+- `publish` 仅在单人游戏内置服务端有效，专用服务端无法验证，界面会给出说明。
 
 ---
 
@@ -479,7 +479,7 @@ cpolar http 8790
 - `/locate`：1.16–1.18.1 使用小写无命名空间结构名（如 `village`），1.18.2 起才接受命名空间 ID。
 - 1.2.5：`/time set` 只接受数字刻；`/xp <玩家> <等级>` 参数顺序相反；`/tp` 只支持玩家到玩家（`/tp A B`）；`/give` 等默认目标改为玩家名（1.2.5 没有 `@p/@s` 选择器）。
 - `/fill`、`/setblock`、`/clone filtered`、`/testforblock` 会把常用现代方块名映射回 1.13 前的旧 ID（如 `stone_bricks → stonebrick`）。
-- `/ban-ip`、`/pardon-ip` 的示例参数改为 IP 地址；`/publish`、`/unpublish` 的说明注明仅内置服务端可用。
+- `/ban-ip`、`/pardon-ip` 的示例参数改为 IP 地址；`/publish` 的说明注明仅内置服务端可用。
 - `/gamemode` 在 1.12 及更早必须带目标玩家（旧版不会默认作用于自己）：表单项改为必填、默认 `@p`，并输出旧式模式缩写 `s/c/a/sp`。
 - `/kill` 在 1.12 及更早必须带目标：向导在缺省时自动补 `@s`，生成 `/kill @s`。
 - `/testfor` 的 `type=` 在 1.8–1.10 需旧式大写实体名：该档案下默认值改为 `@e[type=Zombie]`，并自动把选择器里的 `type=zombie` 等转换为 `type=Zombie`。
@@ -521,5 +521,5 @@ cpolar http 8790
 
 ## Changelog
 
-- **2026-12-22 — 按版本用官方服务端逐版本校验指令可用性。** 37 个档案（1.0–26.4.1）均按对应正式版官方 Java 服务端 `help` 列表重新核对，覆盖 1.2.5 至 26.4.4 共 40 个实测版本；`js/versions.js` 中的各版本指令集已与服务端 `help` 逐条一致（1.4.2 单独成档 `legacy-1.4.2`，新增 `/clear`、`/tell`、`/weather`、`/gamerule`、`/spawnpoint`、`/difficulty`；1.13.1 新增 `forceload`；1.13.2 新增 `loot`/`schedule`/`teammsg`；1.21.2 新增 `rotate`；1.21.5 新增 `test`；1.21.6 新增 `dialog`/`version`/`waypoint`；1.21.9 新增 `fetchprofile`；1.21.11 新增 `stopwatch`；26.1 新增 `swing`；26.3 新增 `compute`/`posteffect`；移除了 `/unpublish`，因为 26.2/26.4 服务端命令列表中不存在）。旧版语法生成已按真实服务端修正：`gamemode`/`difficulty`/`enchant`/`effect`/`xp`/`time` 的数字取值、1.4.2 及更早 `/give` 的物品数字 ID 与玩家名目标（无 `@p` 选择器）、按版本区分的 `/clear`/`/xp`/`/title`/`/playsound`/`/execute` 子表单，以及 1.13 前 `/kill` 必须带目标。
+- **2026-12-22 — 按版本用官方服务端逐版本校验指令可用性，并全量核查指令格式。** 37 个档案（1.0–26.4.1）均按对应正式版官方 Java 服务端 `help` 列表重新核对，覆盖 1.2.5 至 26.4.1 共 48 个实测版本；`js/versions.js` 中的各版本指令集已与服务端 `help` 逐条一致（1.4.2 单独成档 `legacy-1.4.2`，新增 `/clear`、`/tell`、`/weather`、`/gamerule`、`/spawnpoint`、`/difficulty`；1.13.1 新增 `forceload`；1.13.2 新增 `loot`/`schedule`/`teammsg`；1.21.2 新增 `rotate`；1.21.5 新增 `test`；1.21.6 新增 `dialog`/`version`/`waypoint`；1.21.9 新增 `fetchprofile`；1.21.11 新增 `stopwatch`；26.1 新增 `swing`；26.3 新增 `compute`/`posteffect`；移除了 `/unpublish`，因为 26.2/26.4 服务端命令列表中不存在）。旧版语法生成已按真实服务端修正：`gamemode`/`difficulty`/`enchant`/`effect`/`xp`/`time` 的数字取值、1.4.2 及更早 `/give` 的物品数字 ID 与玩家名目标（无 `@p` 选择器）、按版本区分的 `/clear`/`/xp`/`/title`/`/playsound`/`/execute` 子表单，以及 1.13 前 `/kill` 必须带目标。随后全量核查了所有指令表单的生成格式并修复：`/experience query` 多输出数值参数；`/spreadplayers under` 限定 1.16+ 且放在 `<respectTeams>` 之前；26.1+ `/time of <clock> rate` 保留时钟前缀；`/execute if data` 补齐必填 NBT 路径；`/summon` 实体属性 NBT 在 1.21 由 `Attributes`/`Name`/`Base` 切换为 `attributes`/`id`/`base`（1.21.2 移除 `generic.` 前缀）；`/data merge` 默认 `CustomName` 在 1.21.5 起改为结构化 SNBT；`/spawnpoint` 与 `/setworldspawn` 的角度提示改为单个 yaw 值；修正 `/title` 版本提示；`NoGravity` 限定 1.9+；`/execute` 不再输出多余的 `positioned ~ ~ ~`。全部 37 个档案的默认输出已重新审计（2,651 条指令，0 错误）。
 - **2026-12-22 — Fixed all pixel textures with 8×8 low-resolution derived icons.** Item, block, entity, effect and particle icons now use 8×8 downscaled and color-quantized derivatives built from 26.4.1 assets (3,287 entries) instead of procedural placeholders; no original 16×16 textures are bundled, and the UI, layout and line icons remain unchanged.

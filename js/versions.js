@@ -10,8 +10,8 @@
   // ───────── 怀旧时代（1.0 – 1.13.2）─────────
   def('legacy-1.0', '1.0 – 1.2.5', ['1.2.5','1.2.4','1.2.3','1.2.2','1.2.1','1.1','1.0'], {
     era: 'legacy', year: '2011–2012', codename: '正式版启程', badge: '怀旧',
-    changes: ['指令正式登上 Java 版舞台：/give、/tp、/gamemode、/time、/xp、/help 等', '使用旧版选择器与数字物品 ID'],
-    note: '怀旧版仅提供当时已有的核心指令；物品名称以旧版数字 ID / 旧语法为准。'
+    changes: ['指令正式登上 Java 版舞台：/give、/tp、/gamemode、/time、/xp、/help 等', '无目标选择器；/gamemode 为 <player> <mode>，物品使用数字 ID'],
+    note: '怀旧版仅提供当时已有的核心指令；目标只能填玩家名，/time set 仅接受数字（0–24000）。'
   });
   def('legacy-1.3', '1.3.1 – 1.3.2', ['1.3.2','1.3.1'], {
     era: 'legacy', year: '2012', codename: '冒险更新', badge: '怀旧',
@@ -21,11 +21,11 @@
   def('legacy-1.4.2', '1.4.2', ['1.4.2'], {
     era: 'legacy', year: '2012', codename: '骇人更新（预览）', badge: '怀旧',
     changes: ['新增 /clear、/difficulty、/gamerule、/spawnpoint、/weather、/tell（/msg 的别名）'],
-    note: '旧版语法：/give 使用数字 ID；/time set day|night 可用（day=0、night=12500）；/xp 支持 L 等级记号；/gamemode 用数字模式 0/1/2；控制台指令的目标只接受玩家名。'
+    note: '1.4.2（12w32a）起支持 @p/@a/@r 选择器（@s 到 1.12 才有）；/give 使用数字 ID；/time set day|night 可用（day=0、night=12500）；/xp 支持 L 等级记号；/gamemode 为 <mode> [player]，数字模式 0/1/2。'
   });
   def('legacy-1.4', '1.4.4 – 1.4.7', ['1.4.7','1.4.6','1.4.5','1.4.4'], {
     era: 'legacy', year: '2012–2013', codename: '骇人更新', badge: '怀旧',
-    changes: ['新增 /enchant'], note: '附魔使用数字附魔 ID；/gamemode 使用数字模式 0/1/2（1.4.2 起）。'
+    changes: ['新增 /enchant'], note: '附魔使用数字附魔 ID；/gamemode 使用数字模式 0/1/2（1.4.2 起）；@s 选择器 1.12 才加入，此前用 @p。'
   });
   def('legacy-1.5', '1.5.1 – 1.5.2', ['1.5.2','1.5.1'], {
     era: 'legacy', year: '2013', codename: '红石更新', badge: '怀旧',
@@ -250,8 +250,10 @@
   function atLeast(pid, target) { const a = rankOf(pid), b = rankOf(target); return a != null && b != null && a >= b; }
   function before(pid, target) { const a = rankOf(pid), b = rankOf(target); return a != null && b != null && a < b; }
   function isLegacy(pid) { return pid.indexOf('legacy') === 0; }
-  // 1.4.2 及更早：控制台指令的目标玩家只接受玩家名（1.3.1 / 1.4.2 实测 /give @p 报 That player cannot be found；1.4.4 起支持 @ 选择器）
-  const noSelector = pid => pid === 'legacy-1.0' || pid === 'legacy-1.3' || pid === 'legacy-1.4.2';
+  // 1.3.1 及更早没有目标选择器；1.4.2（12w32a）起支持 @p/@a/@r，1.8 起支持 @e，1.12（17w16b）起支持 @s
+  const noSelector = pid => pid === 'legacy-1.0' || pid === 'legacy-1.3';
+  const selfSel = pid => atLeast(pid, '1.12') ? '@s' : '@p';
+  const entitySel = pid => atLeast(pid, 'legacy-1.8') ? '@e' : '@a';
 
   function available(pid, cmd) {
     const p = byId[pid]; if (!p) return false;
@@ -265,7 +267,7 @@
 
   window.MC = window.MC || {};
   window.MC.versions = {
-    profiles: P, byId, releaseToProfile, atLeast, before, isLegacy, noSelector, available, CMD_SINCE, CMD_REMOVED, ALIASES,
+    profiles: P, byId, releaseToProfile, atLeast, before, isLegacy, noSelector, selfSel, entitySel, available, CMD_SINCE, CMD_REMOVED, ALIASES,
     latest: '26.4.1',
     resolve(release) {
       if (byId[release]) return byId[release];

@@ -52,7 +52,7 @@
         F.grid(F.text('path', 'NBT 路径', 'Pos', { mono: true, placeholder: '例如 Pos、Inventory[0].Count、foo.bar', help: 'modify / remove 必填；get 可留空读取全部。' }) +
           F.number('scale', '数值倍率（get，可选）', 1, { step: 0.1, help: '仅当路径结果为数字时有效；为 1 时省略。' }), 2), { icon: 'chip' }) +
         F.section('写入与修改', '根据操作填写对应字段：merge 填 NBT；modify 选择修改方式与来源；其余留空即可。',
-          F.textarea('nbt', 'NBT 复合标签（merge）', '{CustomName:\'{"text":"宝箱"}\'}', { mono: true, rows: 2, placeholder: '{foo:1,bar:"text"}' }) +
+          F.textarea('nbt', 'NBT 复合标签（merge）', V.atLeast(pid, '1.21.5') ? "{CustomName:{text:'宝箱'}}" : '{CustomName:\'{"text":"宝箱"}\'}', { mono: true, rows: 2, placeholder: '{foo:1,bar:"text"}', help: V.atLeast(pid, '1.21.5') ? '1.21.5+ 的文本组件为结构化 SNBT，不再写 JSON 字符串。' : '1.21.4 及更早的 CustomName 为 JSON 文本组件字符串。' }) +
           F.grid(F.select('mop', 'modify 方式', ops, 'set') +
             F.number('index', 'insert 下标', 0, { min: 0, step: 1, help: '仅 insert 方式使用。' }), 2) +
           F.grid(F.select('source', 'modify 值来源', [{ v: 'value', l: 'value · 直接 SNBT 值' }, { v: 'from_block', l: 'from block · 方块 NBT' }, { v: 'from_entity', l: 'from entity · 实体 NBT' }, { v: 'from_storage', l: 'from storage · 命令存储' }], 'value') +
@@ -91,8 +91,11 @@
           F.textarea('lRun', '要执行的指令（不需要斜杠）', 'say 你好，世界！', { mono: true, rows: 2 }), { icon: 'terminal' });
       }
       const condBase = [{ v: 'none', l: '不设置条件' }, { v: 'entity', l: 'entity · 存在实体' }, { v: 'block', l: 'block · 方块匹配' }, { v: 'blocks', l: 'blocks · 区域匹配' }, { v: 'score', l: 'score · 计分板分数' }];
-      if (V.atLeast(pid, '1.19.4')) condBase.push({ v: 'biome', l: 'biome · 群系' }, { v: 'dimension', l: 'dimension · 维度' }, { v: 'loaded', l: 'loaded · 区块已加载' });
-      condBase.push({ v: 'items_entity', l: 'items entity · 实体物品栏' }, { v: 'items_block', l: 'items block · 容器槽位' }, { v: 'data_entity', l: 'data entity · 实体 NBT' }, { v: 'data_block', l: 'data block · 方块 NBT' });
+      // 1.14（18w43a）加入 if data；1.19.3（22w46a）加入 if biome；1.19.4（23w03a）加入 if dimension / loaded；1.20.5（24w10a）加入 if items
+      if (V.atLeast(pid, '1.14')) condBase.push({ v: 'data_entity', l: 'data entity · 实体 NBT' }, { v: 'data_block', l: 'data block · 方块 NBT' });
+      if (V.atLeast(pid, '1.19.3')) condBase.push({ v: 'biome', l: 'biome · 群系' });
+      if (V.atLeast(pid, '1.19.4')) condBase.push({ v: 'dimension', l: 'dimension · 维度' }, { v: 'loaded', l: 'loaded · 区块已加载' });
+      if (V.atLeast(pid, '1.20.5')) condBase.push({ v: 'items_entity', l: 'items entity · 实体物品栏' }, { v: 'items_block', l: 'items block · 容器槽位' });
       return F.section('上下文', '按需填写；留空表示不改写对应上下文。', F.grid(
         F.text('as', 'as · 以谁执行（可选）', '', { mono: true, optional: true, placeholder: '@a / @e[type=zombie]' }) +
         F.text('at', 'at · 以谁的位置执行（可选）', '', { mono: true, optional: true, placeholder: '@s / @e[type=marker,limit=1]' }), 2) +
@@ -116,7 +119,7 @@
           F.grid(F.text('cSrc', 'score · 对比目标（运算）', '@s', { mono: true }) + F.text('cSrcObj', 'score · 对比记分项', 'points2', { mono: true }) +
             F.text('cRange', 'score · 范围（matches）', '1..10', { mono: true }), 3) +
           F.text('cItem', 'items · 物品谓词', 'minecraft:diamond_sword', { mono: true, help: '可填物品 ID、#标签、带组件物品或 *。' }) +
-          F.grid(F.text('cDataTarget', 'data · 目标', '@s', { mono: true }) + F.text('cDataPath', 'data · 路径（可选）', 'Inventory[0]', { mono: true, optional: true }), 2), { icon: 'filter' }) +
+          F.grid(F.text('cDataTarget', 'data · 目标', '@s', { mono: true }) + F.text('cDataPath', 'data · NBT 路径（必填）', 'Inventory[0]', { mono: true, help: '/execute if data 的 path 不可省略；data entity 填实体路径，data block 填方块路径（如 Items[0]）。' }), 2), { icon: 'filter' }) +
         F.section('存储返回值（store）', '把后续指令的 result 或 success 写入计分板 / Boss 栏。', F.grid(
           F.select('storeMode', '存储类型', [{ v: '', l: '不存储' }, { v: 'result', l: 'result · 指令返回值' }, { v: 'success', l: 'success · 成功次数' }], '') +
           F.select('storeTarget', '存储目标', [{ v: 'score', l: 'score · 计分板' }, { v: 'bossbar', l: 'bossbar · Boss 栏' }], 'score'), 2) +
@@ -162,8 +165,8 @@
         else if (ct === 'loaded') c = `loaded ${coords('cPos', '~ ~ ~')}`;
         else if (ct === 'items_entity') c = `items entity ${val('cEntity', '@s') || '@s'} ${val('cSlot', 'weapon.mainhand') || 'weapon.mainhand'} ${val('cItem', 'minecraft:diamond_sword') || 'minecraft:diamond_sword'}`;
         else if (ct === 'items_block') c = `items block ${coords('cPos', '~ ~ ~')} ${val('cSlot', 'container.0') || 'container.0'} ${val('cItem', 'minecraft:diamond_sword') || 'minecraft:diamond_sword'}`;
-        else if (ct === 'data_entity') c = `data entity ${val('cDataTarget', '@s') || '@s'}${val('cDataPath', '') ? ' ' + val('cDataPath', '') : ''}`;
-        else if (ct === 'data_block') c = `data block ${val('cDataTarget', '~ ~ ~') || '~ ~ ~'}${val('cDataPath', '') ? ' ' + val('cDataPath', '') : ''}`;
+        else if (ct === 'data_entity') c = `data entity ${val('cDataTarget', '@s') || '@s'} ${val('cDataPath', 'Inventory[0]') || 'Inventory[0]'}`;
+        else if (ct === 'data_block') c = `data block ${val('cDataTarget', '~ ~ ~') || '~ ~ ~'} ${val('cDataPath', 'Items[0]') || 'Items[0]'}`;
         if (c) out += ` ${pol} ${c}`;
       }
       const sm = val('storeMode', '');

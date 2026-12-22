@@ -9,41 +9,44 @@
 
   // ══════════ /title 标题 ══════════
   MC.defCmd({
-    id: 'title', cat: 'text', icon: 'monitor', name: '屏幕标题', usage: '/title <目标> title|subtitle|actionbar|times <内容>', desc: '在玩家屏幕中央显示大标题、副标题、动作栏文字，或设置淡入淡出时间。',
+    id: 'title', cat: 'text', icon: 'monitor', name: '屏幕标题', usage: '/title <目标> title|subtitle|actionbar|times|clear|reset <内容>', desc: '在玩家屏幕中央显示大标题、副标题、动作栏文字，或设置淡入淡出时间。',
     render(pid) {
-      const acts = [{ v: 'title', l: 'title · 主标题' }, { v: 'subtitle', l: 'subtitle · 副标题' }, { v: 'actionbar', l: 'actionbar · 动作栏' }];
-      if (V.atLeast(pid, '1.11')) acts.push({ v: 'times', l: 'times · 时间' }); // 1.11 起 /title 才有 times
-      if (V.atLeast(pid, 'legacy-1.8')) acts.push({ v: 'clear', l: 'clear · 清除' }, { v: 'reset', l: 'reset · 重置' });
-      return F.section('标题设置', V.atLeast(pid, 'legacy-1.8') ? '' : '1.8 – 1.10.2 的 /title 只支持 title / subtitle / actionbar。', F.text('target', '目标玩家', '@a', { mono: true }) +
+      const acts = [{ v: 'title', l: 'title · 主标题' }, { v: 'subtitle', l: 'subtitle · 副标题' }];
+      if (V.atLeast(pid, '1.11')) acts.push({ v: 'actionbar', l: 'actionbar · 动作栏' }); // 1.11（16w32b）起才有 actionbar
+      if (V.atLeast(pid, 'legacy-1.8')) acts.push({ v: 'times', l: 'times · 时间' }, { v: 'clear', l: 'clear · 清除' }, { v: 'reset', l: 'reset · 重置' });
+      const hint = V.atLeast(pid, 'legacy-1.8') && V.before(pid, '1.11') ? '1.8 – 1.10.2 的 /title 只支持 title / subtitle / times / clear / reset（actionbar 1.11 起）。' : '';
+      return F.section('标题设置', hint, F.text('target', '目标玩家', '@a', { mono: true }) +
         F.segment('act', '显示位置 / 操作', acts, 'title') +
-        F.text('text', '显示文本', '欢迎来到我的世界', { placeholder: '纯文本，自动转为 JSON 文本组件' }) +
+        F.text('text', '显示文本', '欢迎来到我的世界', { placeholder: '纯文本，1.21.5+ 自动转为 SNBT 文本组件，此前为 JSON' }) +
         F.grid(F.number('fadeIn', '淡入（刻）', 10, { min: 0 }) + F.number('stay', '停留（刻）', 70, { min: 0 }) + F.number('fadeOut', '淡出（刻）', 20, { min: 0 }), 3), { icon: 'monitor' });
     },
-    build() {
+    build(pid) {
       const t = val('target', '@a') || '@a', act = val('act', 'title');
       if (act === 'times') return `/title ${t} times ${int(val('fadeIn', '10'), 10)} ${int(val('stay', '70'), 70)} ${int(val('fadeOut', '20'), 20)}`;
       if (act === 'clear' || act === 'reset') return `/title ${t} ${act}`;
-      return `/title ${t} ${act} ${C.jsonText(val('text', '欢迎来到我的世界'))}`;
+      // 1.21.5 起文本组件改为 SNBT，此前为 JSON 字符串
+      return `/title ${t} ${act} ${C.jsonText(pid, val('text', '欢迎来到我的世界'))}`;
     }
   });
 
   // ══════════ /tellraw 富文本 ══════════
   MC.defCmd({
-    id: 'tellraw', cat: 'text', icon: 'chat', name: 'JSON 文本消息', usage: '/tellraw <目标> <JSON 文本组件>', desc: '发送可带颜色、粗体、斜体与点击事件的富文本消息；点击事件格式随版本自动切换。',
+    id: 'tellraw', cat: 'text', icon: 'chat', name: '富文本消息', usage: '/tellraw <目标> <文本组件>', desc: '发送可带颜色、粗体、斜体与点击事件的富文本消息；1.21.5+ 使用 SNBT，此前使用 JSON，点击事件格式随版本自动切换。',
     render(pid) {
       return F.section('消息内容', '', F.text('target', '目标玩家', '@a', { mono: true }) +
         F.textarea('text', '文本内容', '点击这里领取奖励！', { rows: 2, help: '直接输入纯文本，生成时会自动转义为 JSON 字符串。' }) +
         F.grid(F.select('color', '文字颜色', [{ v: '', l: '默认' }, { v: 'white', l: 'white' }, { v: 'gold', l: 'gold' }, { v: 'yellow', l: 'yellow' }, { v: 'aqua', l: 'aqua' }, { v: 'green', l: 'green' }, { v: 'red', l: 'red' }, { v: 'light_purple', l: 'light_purple' }, { v: 'gray', l: 'gray' }, { v: 'dark_red', l: 'dark_red' }], 'gold') +
-          F.text('clickCmd', '点击时执行指令（可选）', 'give @s minecraft:bread 8', { mono: true, optional: true }), 2) +
+          F.text('clickCmd', '点击时执行指令（可选）', 'give ' + V.selfSel(pid) + ' minecraft:bread 8', { mono: true, optional: true }), 2) +
         F.grid(F.toggle('bold', '粗体 bold', true) + F.toggle('italic', '斜体 italic', false) + F.toggle('underlined', '下划线 underlined', false) + F.toggle('strikethrough', '删除线', false), 4), { icon: 'chat' });
     },
     build(pid) {
-      const o = { text: val('text', '') };
-      const color = val('color', ''); if (color) o.color = color;
-      if (checked('bold')) o.bold = true; if (checked('italic')) o.italic = true; if (checked('underlined')) o.underlined = true; if (checked('strikethrough')) o.strikethrough = true;
+      const spec = { text: val('text', '') };
+      const color = val('color', ''); if (color) spec.color = color;
+      if (checked('bold')) spec.bold = true; if (checked('italic')) spec.italic = true; if (checked('underlined')) spec.underlined = true; if (checked('strikethrough')) spec.strikethrough = true;
       const click = F.stripSlash(val('clickCmd', ''));
-      if (click) { if (V.atLeast(pid, '1.21.5')) o.click_event = { action: 'run_command', command: click }; else o.clickEvent = { action: 'run_command', value: click }; }
-      return `/tellraw ${val('target', '@a') || '@a'} ${JSON.stringify(o)}`;
+      if (click) spec.click = click;
+      // 1.21.5（25w02a）起文本组件用 SNBT 传入命令；此前为 JSON 字符串
+      return `/tellraw ${val('target', '@a') || '@a'} ${V.atLeast(pid, '1.21.5') ? C.compSnbt(spec) : JSON.stringify(C.compJson(pid, spec))}`;
     }
   });
 
@@ -60,7 +63,7 @@
     build(pid) {
       let p = val('particle', 'minecraft:flame') || 'minecraft:flame'; if (V.isLegacy(pid)) p = p.replace(/^minecraft:/, '');
       const extra = val('extra', ''); const mode = val('mode', 'normal');
-      return `/particle ${p}${extra ? ' ' + extra : ''} ${coords('pos', '~ ~1 ~')} ${val('dx', '0.2') || '0'} ${val('dy', '0.2') || '0'} ${val('dz', '0.2') || '0'} ${float(val('speed', '0.05'), 0.05)} ${Math.max(0, int(val('count', '20'), 20))}${mode === 'force' && !V.isLegacy(pid) ? ' force' : ''}`;
+      return `/particle ${p}${extra ? ' ' + extra : ''} ${coords('pos', '~ ~1 ~')} ${val('dx', '0.2') || '0'} ${val('dy', '0.2') || '0'} ${val('dz', '0.2') || '0'} ${float(val('speed', '0.05'), 0.05)} ${Math.max(0, int(val('count', '20'), 20))}${mode === 'force' && V.atLeast(pid, 'legacy-1.8') ? ' force' : ''}`;
     }
   });
 
@@ -68,7 +71,7 @@
   MC.defCmd({
     id: 'playsound', cat: 'text', icon: 'volume', name: '播放音效', usage: '/playsound <音效> <类别> <目标> <坐标> <音量> <音调>', desc: '在指定位置为玩家播放一个音效，可调整音源类别、音量、音调与最小音量。',
     render(pid) {
-      const hasCat = V.atLeast(pid, 'legacy-1.9'); const cats = [{ v: 'master', l: 'master · 主音量' }, { v: 'music', l: 'music · 音乐' }, { v: 'record', l: 'record · 唱片机' }, { v: 'weather', l: 'weather · 天气' }, { v: 'block', l: 'block · 方块' }, { v: 'hostile', l: 'hostile · 敌对生物' }, { v: 'neutral', l: 'neutral · 中立生物' }, { v: 'player', l: 'player · 玩家' }, { v: 'ambient', l: 'ambient · 环境' }, { v: 'voice', l: 'voice · 语音' }, { v: 'ui', l: 'ui · 界面' }];
+      const hasCat = V.atLeast(pid, 'legacy-1.9'); const cats = [{ v: 'master', l: 'master · 主音量' }, { v: 'music', l: 'music · 音乐' }, { v: 'record', l: 'record · 唱片机' }, { v: 'weather', l: 'weather · 天气' }, { v: 'block', l: 'block · 方块' }, { v: 'hostile', l: 'hostile · 敌对生物' }, { v: 'neutral', l: 'neutral · 中立生物' }, { v: 'player', l: 'player · 玩家' }, { v: 'ambient', l: 'ambient · 环境' }, { v: 'voice', l: 'voice · 语音' }].concat(V.atLeast(pid, '1.21.6') ? [{ v: 'ui', l: 'ui · 界面' }] : []);
       return F.section('音效设置', '', F.picker('sound', 'sound', '音效 ID', 'minecraft:entity.experience_orb.pickup', { badge: '2,049 个音效' }) +
         F.grid((hasCat ? F.select('category', '音源类别', cats, 'master') : '') + F.text('target', '目标玩家', '@a', { mono: true }) +
           F.coords('pos', '播放坐标', ['~', '~', '~']), 2) +
@@ -87,7 +90,7 @@
   MC.defCmd({
     id: 'stopsound', cat: 'text', icon: 'mute', name: '停止音效', usage: '/stopsound <目标> [类别] [音效]', desc: '停止指定玩家正在播放的音效，可按音源类别或具体音效过滤。',
     render(pid) {
-      const cats = [{ v: '*', l: '* · 全部类别' }, { v: 'master', l: 'master' }, { v: 'music', l: 'music' }, { v: 'record', l: 'record' }, { v: 'weather', l: 'weather' }, { v: 'block', l: 'block' }, { v: 'hostile', l: 'hostile' }, { v: 'neutral', l: 'neutral' }, { v: 'player', l: 'player' }, { v: 'ambient', l: 'ambient' }, { v: 'voice', l: 'voice' }, { v: 'ui', l: 'ui' }];
+      const cats = [{ v: '*', l: '* · 全部类别' }, { v: 'master', l: 'master' }, { v: 'music', l: 'music' }, { v: 'record', l: 'record' }, { v: 'weather', l: 'weather' }, { v: 'block', l: 'block' }, { v: 'hostile', l: 'hostile' }, { v: 'neutral', l: 'neutral' }, { v: 'player', l: 'player' }, { v: 'ambient', l: 'ambient' }, { v: 'voice', l: 'voice' }].concat(V.atLeast(pid, '1.21.6') ? [{ v: 'ui', l: 'ui' }] : []);
       return F.section('停止音效', '', F.grid(F.text('target', '目标玩家', '@a', { mono: true }) + F.select('category', '音源类别', cats, '*'), 2) +
         F.picker('sound', 'sound', '指定音效 ID（可选）', '', { optional: true, help: '留空则停止所选类别的全部音效；选择“* 全部类别”且留空音效时，等价于直接填目标（停止该玩家的全部音效）。' }), { icon: 'mute' });
     },
@@ -200,7 +203,7 @@
       const base = val('base', '@e'), parts = [];
       const baseKind = base.slice(0, 2);
       const type = val('type', ''); if (type && (base === '@e' || base === '@a')) parts.push(`type=${type}`);
-      const name = val('name', ''); if (name) parts.push(`name=${JSON.stringify(name).replace(/^"|"$/g, '')}`.includes(' ') ? `name=${C.snbt(pid, C.jsonText(name))}` : `name=${name}`);
+      const name = val('name', ''); if (name) parts.push(`name=${JSON.stringify(name).replace(/^"|"$/g, '')}`.includes(' ') ? `name=${C.textSnbt(pid, { text: name })}` : `name=${name}`);
       const tag = val('tag', ''); if (tag) parts.push(`tag=${tag}`);
       const team = val('team', ''); if (team) parts.push(`team=${team}`);
       const gm = val('gamemode', ''); if (gm) parts.push(`gamemode=${gm}`);

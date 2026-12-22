@@ -57,7 +57,7 @@
       const noSel = V.noSelector(pid);
       const target = F.grid(
         F.text('target', noSel ? '目标玩家名（1.3.1 及更早不支持选择器）' : '目标选择器', noSel ? 'Steve' : '@p', { placeholder: noSel ? '在线玩家名，如 Steve' : '@p / @s / @a / 玩家名', help: noSel ? '1.3.1 及更早没有 @p/@s 选择器，必须填写在线玩家名。' : '例如 @p、@a、@s 或 Steve。' }) +
-        (noSel ? '' : F.chips('快速选择', [{ l: '@p 最近玩家', v: '@p' }, { l: '@s 执行者', v: '@s' }, { l: '@a 所有玩家', v: '@a' }, { l: '@r 随机玩家', v: '@r' }], 'target')),
+        (noSel ? '' : F.chips('快速选择', [{ l: '@p 最近玩家', v: '@p' }].concat(V.atLeast(pid, '1.12') ? [{ l: '@s 执行者', v: '@s' }] : []).concat([{ l: '@a 所有玩家', v: '@a' }, { l: '@r 随机玩家', v: '@r' }]), 'target')),
         2);
       if (ancient) {
         return F.section('旧版给予', '1.0 – 1.6.4 使用数字物品 ID；这里只生成最基础的 /give。', F.grid(
@@ -122,8 +122,8 @@
         if (enchRows.length) n.push(`${enchType === 'stored_enchantments' ? 'StoredEnchantments' : 'Enchantments'}:${C.enchNbt(enchRows)}`);
         if (name || lore.length || (dyeOn && dye !== null)) {
           const disp = [];
-          if (name) disp.push(`Name:${C.snbt(pid, C.jsonText(name))}`);
-          if (lore.length) disp.push(`Lore:[${lore.map(l => C.snbt(pid, C.jsonText(l))).join(',')}]`);
+          if (name) disp.push(`Name:${C.textSnbt(pid, { text: name })}`);
+          if (lore.length) disp.push(`Lore:[${lore.map(l => C.textSnbt(pid, { text: l })).join(',')}]`);
           if (dyeOn && dye !== null) disp.push(`color:${dye}`);
           n.push(`display:{${disp.join(',')}}`);
         }
@@ -139,8 +139,8 @@
         const n = [];
         if (enchRows.length) n.push(`${enchType === 'stored_enchantments' ? 'StoredEnchantments' : 'Enchantments'}:${C.enchNbt(enchRows)}`);
         const disp = [];
-        if (name) disp.push(`Name:${C.snbt(pid, C.jsonText(name))}`);
-        if (lore.length) disp.push(`Lore:[${lore.map(l => C.snbt(pid, C.jsonText(l))).join(',')}]`);
+        if (name) disp.push(`Name:${C.textSnbt(pid, { text: name })}`);
+        if (lore.length) disp.push(`Lore:[${lore.map(l => C.textSnbt(pid, { text: l })).join(',')}]`);
         if (dyeOn && dye !== null) disp.push(`color:${dye}`);
         if (disp.length) n.push(`display:{${disp.join(',')}}`);
         if (checked('unbreakable')) n.push('Unbreakable:1b');
@@ -193,7 +193,7 @@
       if (V.isLegacy(pid)) {
         if (!V.atLeast(pid, 'legacy-1.8')) return `/give ${t} ${item} ${count}`;
         const cm = Math.max(0, Math.floor(Number(val('cmdLegacy', '123')) || 0));
-        return `/give ${t} ${item} ${count} 0 {${name ? `display:{Name:${C.snbt(pid, C.jsonText(name))}},` : ''}CustomModelData:${cm}}`;
+        return `/give ${t} ${item} ${count} 0 {${name ? `display:{Name:${C.textSnbt(pid, { text: name })}},` : ''}CustomModelData:${cm}}`;
       }
       if (V.atLeast(pid, '1.21.4')) {
         const im = val('itemModel', ''); const fl = val('cmdFloats', '').split(/[,\s]+/).filter(Boolean).map(x => Number(x)).filter(Number.isFinite).map(v => Number.isInteger(v) ? v.toFixed(1) + 'f' : v + 'f');
@@ -210,7 +210,7 @@
         comps.push(`custom_model_data=${Math.max(0, Math.floor(Number(val('cmdLegacy', '123')) || 0))}`);
         return `/give ${t} ${item}[${comps.join(',')}] ${count}`;
       }
-      const n = []; if (name) n.push(`display:{Name:${C.snbt(pid, C.jsonText(name))}}`); n.push(`CustomModelData:${Math.max(0, Math.floor(Number(val('cmdLegacy', '123')) || 0))}`);
+      const n = []; if (name) n.push(`display:{Name:${C.textSnbt(pid, { text: name })}}`); n.push(`CustomModelData:${Math.max(0, Math.floor(Number(val('cmdLegacy', '123')) || 0))}`);
       return `/give ${t} ${item}{${n.join(',')}} ${count}`;
     }
   });
@@ -220,10 +220,10 @@
     id: 'book', pseudo: true, since: '1.8', cat: 'item', icon: 'book', name: '成书 / 指令书', usage: '/give … written_book',
     desc: '生成可点击运行指令的成书（指令书）：每页自动转为文本组件，可给整页文字或附加按钮绑定 run_command 点击事件，点击后以点击者身份执行指令。',
     render(pid) {
-      const rows = `<div class="dyn-list" id="book-rows">${bookLinkRow(1, '领取礼包', 'give @s minecraft:diamond 8', '点击领取 8 颗钻石')}</div>` +
+      const rows = `<div class="dyn-list" id="book-rows">${bookLinkRow(1, '领取礼包', 'give ' + V.selfSel(pid) + ' minecraft:diamond 8', '点击领取 8 颗钻石')}</div>` +
         `<div class="dyn-actions"><button type="button" class="btn ghost small" data-add-booklink>${MC.icon ? MC.icon('plus', 14) : '+'} 添加点击按钮</button></div>`;
       return F.section('书本信息', '标题、作者与数量。', F.grid(
-        F.text('target', '目标选择器', '@s') + F.text('title', '书名', '指令书') +
+        F.text('target', '目标选择器', V.selfSel(pid)) + F.text('title', '书名', '指令书') +
         F.text('author', '作者', 'Steve') + F.number('count', '数量', 1, { min: 1, max: 64 }), 2) +
         (V.atLeast(pid, '1.20.5') ? F.text('customName', '物品自定义名称（可选）', '', { optional: true, placeholder: '留空则显示原版“成书”' }) : ''), { icon: 'book' }) +
         F.section('书页内容', '用单独一行 --- 分页，每页自动转换为对应版本的文本组件。', F.textarea('pages', '书页文字（单独一行 --- 分页）',
@@ -240,7 +240,7 @@
       });
     },
     build(pid) {
-      const t = val('target', '@s') || '@s', title = val('title', '未命名') || '未命名', author = val('author', 'Steve') || 'Steve', count = Math.max(1, Math.floor(Number(val('count', '1')) || 1));
+      const t = val('target', V.selfSel(pid)) || V.selfSel(pid), title = val('title', '未命名') || '未命名', author = val('author', 'Steve') || 'Steve', count = Math.max(1, Math.floor(Number(val('count', '1')) || 1));
       const pages = val('pages', '').split(/^\s*---\s*$/m).map(s => s.replace(/^\s+|\s+$/g, '')).filter(s => s.length);
       if (!pages.length) pages.push('');
       const links = readBookRows(MC.form.root());
@@ -285,18 +285,25 @@
       return F.section('放置方式', '', F.grid(
         F.segment('mode', '输出方式', [{ v: 'setblock', l: '放置到世界 /setblock' }, { v: 'give', l: '给予告示牌物品 /give' }], 'setblock') +
         F.picker('block', 'signBlock', '告示牌方块', 'minecraft:oak_sign', { help: '支持全部木质告示牌与悬挂式告示牌。' }), 2) +
-        F.grid(F.text('target', '目标选择器（give 模式）', '@p') + `<div></div>`, 2) +
+        F.grid(F.text('target', '目标选择器（give 模式）', V.selfSel(pid)) + `<div></div>`, 2) +
         F.coords('pos', '放置坐标（setblock 模式）', ['~', '~', '~']), { icon: 'sign' }) +
-        F.section('告示牌文字', '每行会自动包装为 JSON 文本组件；最多 4 行。', line + F.grid(
+        F.section('告示牌文字', V.atLeast(pid, 'legacy-1.8') ? '每行会自动包装为文本组件；最多 4 行。' : '1.7.2 的告示牌仅支持纯文本；JSON 文本组件与点击指令需 1.8+。', line + (V.atLeast(pid, 'legacy-1.8') ? F.grid(
           F.select('color', '文字颜色', colors, '', { optional: true }) +
           F.text('clickLine', '哪一行绑定点击指令', '2', { mono: true, help: '填 1–4；留空表示不绑定。' }), 2) +
-          F.text('clickCmd', '点击时执行的指令', 'give @s minecraft:bread 8', { mono: true, placeholder: 'say 你好（不需要写前导 /）', help: '玩家左键/右键告示牌时以该玩家身份执行。' }) +
-          F.toggle('waxed', '涂蜡（防止玩家改字）', true) +
+          F.text('clickCmd', '点击时执行的指令', 'give ' + V.selfSel(pid) + ' minecraft:bread 8', { mono: true, placeholder: 'say 你好（不需要写前导 /）', help: '玩家左键/右键告示牌时以该玩家身份执行。' }) +
+          F.toggle('waxed', '涂蜡（防止玩家改字）', true) : '') +
           (V.atLeast(pid, '26.3') ? F.note('26.3+ 起文字写入专用组件 <code>sign_text_front</code>、涂蜡用 <code>waxed:{}</code>，并自动附加 <code>allow_op_features:1b</code>——没有它点击指令在 26.3+ 不会执行。', 'info') : ''), { icon: 'chat' });
     },
     build(pid) {
       const block = val('signBlock', 'minecraft:oak_sign') || 'minecraft:oak_sign';
       const clickLine = Math.floor(Number(val('clickLine', '0')) || 0), clickCmd = F.stripSlash(val('clickCmd', '')), color = val('color', '');
+      // 1.7.2 告示牌只支持纯文本行；1.8 14w25a 起才支持 JSON 文本组件与点击事件
+      if (!V.atLeast(pid, 'legacy-1.8')) {
+        const nbt = [1, 2, 3, 4].map(i => `Text${i}:${C.snbt(pid, val('line' + i, ''))}`).join(',');
+        if (val('mode', 'setblock') === 'setblock') return `/setblock ${coords('pos', '~ ~ ~')} minecraft:standing_sign 0 replace {${nbt}}`;
+        const dft = V.selfSel(pid), target = val('target', dft) || dft;
+        return `/give ${target} minecraft:sign 1 0 {BlockEntityTag:{${nbt}}}`;
+      }
       const lines = [];
       for (let i = 1; i <= 4; i++) {
         const spec = { text: val('line' + i, '') };
@@ -322,7 +329,7 @@
         if (oldSign) return `/setblock ${pos} minecraft:sign{${nbt}}`;
         return `/setblock ${pos} ${block}{${nbt}}`;
       }
-      const target = val('target', '@p') || '@p';
+      const dft = V.selfSel(pid), target = val('target', dft) || dft;
       if (newSign) {
         // 26.3+：front_text / is_waxed 会被专用组件覆盖，文字必须写入 sign_text_front，涂蜡用 waxed:{}；block_entity_data 只负责 allow_op_features
         const comps = [`sign_text_front={messages:[${lines.join(',')}]}`];
@@ -349,7 +356,7 @@
         F.grid(F.number('delay', '拾取延迟（刻）', 10, { min: 0, max: 32767, help: '20 刻 = 1 秒；0 表示立刻可拾取。' }) +
           F.number('age', '已存在时间（刻）', 0, { min: 0, max: 6000, help: '6000 刻（5 分钟）后掉落物消失，可留 0。' }), 2) +
         F.grid(F.text('mx', '初速度 X', '0', { mono: true }) + F.text('my', '初速度 Y', '0.2', { mono: true }) + F.text('mz', '初速度 Z', '0', { mono: true }), 3) +
-        F.toggle('nograv', '不受重力（NoGravity）', false), { icon: 'box' });
+        (V.atLeast(pid, 'legacy-1.9') ? F.toggle('nograv', '不受重力（NoGravity）', false) : ''), { icon: 'box' });
     },
     build(pid) {
       const item = val('item', 'minecraft:diamond'), count = Math.max(1, Math.floor(Number(val('count', '1')) || 1));
