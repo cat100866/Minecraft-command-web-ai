@@ -54,7 +54,7 @@
   MC.defCmd({
     id: 'particle', cat: 'text', icon: 'sparkles', name: '粒子效果', usage: '/particle <粒子> <坐标> <扩散> <速度> <数量> [force|normal]', desc: '在指定位置生成粒子效果，可控制扩散范围、速度、数量与可见距离。',
     render() {
-      return F.section('粒子设置', '', F.picker('particle', 'particle', '粒子类型', 'minecraft:flame', { badge: '128 种粒子' }) +
+      return F.section('粒子设置', '', F.picker('particle', 'particle', '粒子类型', 'minecraft:flame', { badge: MC.pickerRows('particle').length + ' 种粒子', help: '仅列出该版本已有的粒子。' }) +
         F.text('extra', '粒子附加参数（可选）', '', { mono: true, optional: true, placeholder: '例如 {block_state:"minecraft:stone"}，仅 block / item 等带参数粒子需要', help: '会紧跟在粒子 ID 后面。' }) +
         F.coords('pos', '生成坐标', ['~', '~1', '~']) +
         F.grid(F.text('dx', '扩散 X', '0.2', { mono: true }) + F.text('dy', '扩散 Y', '0.2', { mono: true }) + F.text('dz', '扩散 Z', '0.2', { mono: true }), 3) +
@@ -72,7 +72,7 @@
     id: 'playsound', cat: 'text', icon: 'volume', name: '播放音效', usage: '/playsound <音效> <类别> <目标> <坐标> <音量> <音调>', desc: '在指定位置为玩家播放一个音效，可调整音源类别、音量、音调与最小音量。',
     render(pid) {
       const hasCat = V.atLeast(pid, 'legacy-1.9'); const cats = [{ v: 'master', l: 'master · 主音量' }, { v: 'music', l: 'music · 音乐' }, { v: 'record', l: 'record · 唱片机' }, { v: 'weather', l: 'weather · 天气' }, { v: 'block', l: 'block · 方块' }, { v: 'hostile', l: 'hostile · 敌对生物' }, { v: 'neutral', l: 'neutral · 中立生物' }, { v: 'player', l: 'player · 玩家' }, { v: 'ambient', l: 'ambient · 环境' }, { v: 'voice', l: 'voice · 语音' }].concat(V.atLeast(pid, '1.21.6') ? [{ v: 'ui', l: 'ui · 界面' }] : []);
-      return F.section('音效设置', '', F.picker('sound', 'sound', '音效 ID', 'minecraft:entity.experience_orb.pickup', { badge: '2,049 个音效' }) +
+      return F.section('音效设置', '', F.picker('sound', 'sound', '音效 ID', 'minecraft:entity.experience_orb.pickup', { badge: MC.pickerRows('sound').length.toLocaleString() + ' 个音效', help: '仅列出该版本可用的音效 ID。' }) +
         F.grid((hasCat ? F.select('category', '音源类别', cats, 'master') : '') + F.text('target', '目标玩家', '@a', { mono: true }) +
           F.coords('pos', '播放坐标', ['~', '~', '~']), 2) +
         F.grid(F.number('volume', '音量', 1, { min: 0, max: 1000, step: 0.1 }) + F.number('pitch', '音调', 1, { min: 0.5, max: 2, step: 0.1 }) +

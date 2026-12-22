@@ -28,14 +28,17 @@
       const acts = leg && !canClear ? [{ v: 'give', l: '给予效果' }] : [{ v: 'give', l: 'give · 给予效果' }, { v: 'clear', l: 'clear · 清除效果' }];
       return F.section(leg ? '效果操作（旧版语法：/effect <目标> <效果> [秒] [等级] [隐藏粒子]）' : '效果操作', '', F.grid(F.segment('act', '操作', acts, 'give') +
         F.text('target', V.noSelector(pid) ? '目标玩家名（1.3.1 不支持选择器）' : '目标选择器', V.noSelector(pid) ? 'Steve' : V.selfSel(pid)), 2) +
-        F.picker('effect', 'effect', '状态效果', 'minecraft:speed', { badge: '41 种效果', optional: true, help: leg ? '1.5 – 1.12 使用数字效果 ID 自动换算。' : '' }) +
+        F.picker('effect', 'effect', '状态效果', 'minecraft:speed', { badge: MC.pickerRows('effect').length + ' 种效果', optional: true, help: leg ? '1.5 – 1.12 使用数字效果 ID 自动换算；仅列出该版本已有的效果。' : '仅列出该版本已有的状态效果。' }) +
         F.grid(F.text('duration', '持续时间（秒）', '30', { mono: true, help: inf ? '填数字（秒），或填 infinite 表示永久。' : '填数字（秒）；1000000 约等于 13 小时。' }) +
           F.number('amp', '等级（amplifier）', 0, { min: 0, max: 255, help: '0 = I 级，1 = II 级，以此类推。' }), 2) +
         (V.before(pid, 'legacy-1.8') ? '' : F.segment('hide', '粒子显示', [{ v: 'false', l: '显示粒子' }, { v: 'true', l: '隐藏粒子' }], 'false')), { icon: 'potion' });
     },
     build(pid) {
       const t = V.noSelector(pid) ? (val('target', 'Steve') || 'Steve') : (val('target', V.selfSel(pid)) || V.selfSel(pid));
-      const act = val('act', 'give'), eff = val('effect', 'minecraft:speed');
+      const act = val('act', 'give');
+      const effAvail = MC.pickerRows('effect').map(r => r[0]);
+      let eff = val('effect', 'minecraft:speed');
+      if (!effAvail.includes(eff.replace(/^minecraft:/, ''))) eff = effAvail.includes('speed') ? 'minecraft:speed' : (effAvail[0] ? 'minecraft:' + effAvail[0] : 'minecraft:speed');
       const leg = V.isLegacy(pid);
       let e = eff || 'minecraft:speed';
       if (leg) { const k = e.replace(/^minecraft:/, ''); e = String(EFFECT_OLD[k] !== undefined ? EFFECT_OLD[k] : k); }
@@ -58,24 +61,29 @@
     render(pid) {
       if (V.isLegacy(pid)) {
         return F.section('附魔（旧版）', '1.4.2 – 1.12.2 使用数字附魔 ID；上面选择附魔后会自动换算成数字。', F.grid(
-          F.picker('enchant', 'enchantOld', '选择附魔', 'minecraft:sharpness', { badge: '26 种附魔' }) +
+          F.picker('enchant', 'enchantOld', '选择附魔', 'minecraft:sharpness', { badge: MC.pickerRows('enchant').length + ' 种附魔', help: '仅列出该版本已有的附魔。' }) +
           F.text('legacyId', '数字附魔 ID（可覆盖）', '', { mono: true, optional: true, placeholder: '例如 16 = 锋利、34 = 耐久' }), 2) +
           F.text('target', V.noSelector(pid) ? '目标玩家名' : '目标选择器', V.noSelector(pid) ? 'Steve' : V.selfSel(pid)) +
           F.number('level', '等级', 5, { min: 1, max: 127 }), { icon: 'spark' });
       }
       return F.section('附魔设置', '', F.grid(F.text('target', '目标选择器', '@s') + F.number('level', '等级', 5, { min: 1, max: 255, help: '通常不超过该附魔的最大等级；/enchant 允许更高但可能被视为无效。' }), 2) +
-        F.picker('enchant', 'enchant', '选择附魔', 'minecraft:sharpness', { badge: '43 种附魔' }), { icon: 'spark' });
+        F.picker('enchant', 'enchant', '选择附魔', 'minecraft:sharpness', { badge: MC.pickerRows('enchant').length + ' 种附魔', help: '仅列出该版本已有的附魔。' }), { icon: 'spark' });
     },
     build(pid) {
       const lvl = Math.max(1, int(val('level', '5'), 5));
       if (V.isLegacy(pid)) {
         const t = V.noSelector(pid) ? (val('target', 'Steve') || 'Steve') : (val('target', V.selfSel(pid)) || V.selfSel(pid));
-        const pick = String(val('enchantOld', 'minecraft:sharpness') || 'minecraft:sharpness').replace(/^minecraft:/, '');
+        const avail = MC.pickerRows('enchant').map(r => r[0]);
+        let pick = String(val('enchantOld', 'minecraft:sharpness') || 'minecraft:sharpness').replace(/^minecraft:/, '');
+        if (!avail.includes(pick)) pick = avail.includes('sharpness') ? 'sharpness' : (avail[0] || 'sharpness');
         const auto = ENCH_OLD[pick] !== undefined ? String(ENCH_OLD[pick]) : '16';
         return `/enchant ${t} ${val('legacyId', '') || auto} ${lvl}`;
       }
       const t = val('target', '@s') || '@s';
-      return `/enchant ${t} ${val('enchant', 'minecraft:sharpness') || 'minecraft:sharpness'} ${lvl}`;
+      const avail = MC.pickerRows('enchant').map(r => r[0]);
+      let ench = String(val('enchant', 'minecraft:sharpness') || 'minecraft:sharpness');
+      if (!avail.includes(ench.replace(/^minecraft:/, ''))) ench = avail.includes('sharpness') ? 'minecraft:sharpness' : (avail[0] ? 'minecraft:' + avail[0] : 'minecraft:sharpness');
+      return `/enchant ${t} ${ench} ${lvl}`;
     }
   });
 
@@ -269,7 +277,7 @@
     desc: '对实体造成指定类型与数值的伤害，可指定伤害发生位置、攻击者与伤害来源实体。',
     render() {
       return F.section('伤害设置', '', F.grid(F.text('target', '目标实体', '@s') + F.number('amount', '伤害值', 5, { min: 0, max: 100000, step: 0.5 }), 2) +
-        F.picker('damage', 'damageType', '伤害类型', 'minecraft:generic', { badge: '51 种伤害类型' }) +
+        F.picker('damage', 'damageType', '伤害类型', 'minecraft:generic', { badge: MC.pickerRows('damage').length + ' 种伤害类型', help: '仅列出该版本已有的伤害类型。' }) +
         F.grid(F.segment('source', '伤害来源', [{ v: 'none', l: '不指定' }, { v: 'at', l: 'at · 位置' }, { v: 'by', l: 'by · 攻击者' }], 'none') + F.text('entity', '攻击者（by）', '@s', { mono: true }), 2) +
         F.coords('at', '伤害位置（at）', ['~', '~', '~']) +
         F.text('cause', '直接来源实体（from，可选）', '', { optional: true, mono: true, placeholder: '例如箭、火球的实体选择器' }), { icon: 'heart-crack' });

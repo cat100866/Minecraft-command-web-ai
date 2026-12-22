@@ -164,10 +164,10 @@
     if (RELEASE_RANK[cur] != null && RELEASE_RANK[since] != null) return RELEASE_RANK[cur] >= RELEASE_RANK[since];
     return !!(MC.versions && MC.versions.atLeast && MC.versions.atLeast(cur, since));
   }
-  function availableSince(cur, since, id) {
+  function availableSince(cur, since, id, exact) {
     if (!cur) return true;
     if (id && ADDED_IN_1_14.has(id) && !versionAtLeast(cur, VERSION_BASELINE)) return false;
-    if (!since || since === VERSION_BASELINE) return true;
+    if (!since || (!exact && since === VERSION_BASELINE)) return true;
     return versionAtLeast(cur, since);
   }
   // 方块注册表里有 157 个不可拾取/派生方块（墙上的告示牌、花盆、作物等），
@@ -204,12 +204,17 @@
     return (BLOCK_SINCE[id] = '');
   }
   function sinceFor(kind, id) {
+    // 所有可选择项的精确版本归属（附魔 / 状态效果 / 药水 / 属性 / 粒子 / 群系 / 实体 /
+    // 伤害类型 / 结构 / 对话框 / 音效），由官方服务端注册表与 Minecraft Wiki 校准。
+    const table = MC.OPTION_SINCE && MC.OPTION_SINCE[kind];
+    if (table && Object.prototype.hasOwnProperty.call(table, id)) return table[id];
     if (kind === 'item') return ITEM_SINCE[id] || '';
     if (kind === 'potion') return POTION_SINCE[id] || '';
     if (kind === 'block') return blockSince(id);
     if (kind === 'attribute') return ATTR_SINCE[id] || '';
     return '';
   }
+  MC.sinceFor = sinceFor;
   MC.itemSince = id => ITEM_SINCE[id] || '';
   MC.pickerSince = function (kind, row) {
     const id = String(row && row[0] || '');
@@ -219,11 +224,14 @@
   };
   MC.pickerRows = function (kind) {
     const ix = indexOf(kind); if (!ix) return [];
-    if (!['item', 'block', 'potion', 'attribute'].includes(kind)) return ix.rows;
     const st = MC.App && MC.App.state;
     const cur = (st && (st.release || st.pid)) || '';
     if (!cur) return ix.rows;
-    return ix.rows.filter(r => availableSince(cur, sinceFor(kind, String(r[0])), String(r[0])));
+    return ix.rows.filter(r => {
+      const id = String(r[0]);
+      const exact = !!(MC.OPTION_SINCE && MC.OPTION_SINCE[kind] && Object.prototype.hasOwnProperty.call(MC.OPTION_SINCE[kind], id));
+      return availableSince(cur, sinceFor(kind, id), id, exact);
+    });
   };
   MC.normId = (v) => String(v == null ? '' : v).trim().replace(/^minecraft:/, '');
 

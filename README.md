@@ -5,7 +5,7 @@ This repository is fully AI-managed.
 本 README 在下方提供完整中文版（[Chinese version](#chinese-version)）。
 
 A purely static Minecraft Java Edition command generator website: **pick a version → pick a command → fill in values → copy the command**.
-It covers 37 version profiles, 105 releases and 108 command & tool entries. Every picker ships with the full registry and supports search by English name, Chinese name or ID alongside a swipe-friendly list. Optionally connect an OpenAI-compatible AI assistant to generate commands from plain language, and optionally run a local server to validate syntax against the real vanilla server.
+It covers 37 version profiles, 105 releases and 108 command & tool entries. Every picker ships with the version-filtered registry and supports search by English name, Chinese name or ID alongside a swipe-friendly list. Optionally connect an OpenAI-compatible AI assistant to generate commands from plain language, and optionally run a local server to validate syntax against the real vanilla server.
 
 **Languages**: the `EN / 中文` button in the top bar switches the interface language (saved in `localStorage` under `mcgen.lang.v1`). In English mode the registry pickers show English names first with Chinese subtitles, and the AI assistant answers in English.
 
@@ -40,6 +40,7 @@ js/
   versions.js           37 version profiles, 105 releases, command availability tables (CMD_SINCE / CMD_REMOVED)
   gamerules.js          Gamerule names per version (camelCase before 1.21.11, snake_case afterwards)
   commands.js           Command order, aliases, shared builders for JSON text / SNBT / colors / enchantments
+  option-since.js       First-release version of every picker option and item-to-enchantment compatibility map
   desc.js               Chinese-name mapping, procedural 16×16 pixel icons and line icons
   forms-a…f.js          64 form-based commands (including 5 tools: itemmodel / book / sign / drop / selector)
   picker.js             Global swipe picker (search, keyboard navigation, touch support, chunked rendering)
@@ -257,6 +258,7 @@ All 37 profiles (covering every release from 1.0 to 26.4.1) have now been exerci
 
 ## Changelog
 
+- **2026-12-23 — Per-version option registry and item-aware `/give` grouping.** Added `js/option-since.js`, which records the first Java release of every picker option (enchantments, status effects, potions, attributes, particles, biomes, entities, damage types, structures, dialogs and sound events) and the item-to-enchantment compatibility map derived from the 26.4 official server tags. All pickers now filter by the selected version; `/effect` and `/enchant` only offer IDs that exist in that version, and all picker badges show live counts. `/give` now groups enchantments, stored enchantments, dye, potion contents and durability damage by the selected item, and adds a "Force-add any enchantment" toggle for NBT-forced enchantments (bypassing item-type and exclusivity limits while still checking version existence). Legacy enchantment NBT was corrected to match real servers: `ench` with numeric short IDs on 1.8–1.10, `Enchantments` with numeric short IDs on 1.11–1.12, and string IDs from 1.13 onward. Verified on official 1.8, 1.11, 1.13, 1.20.5 and 26.4 servers (one representative `/give` with all applicable options per version); all 37 profiles re-audited with 0 errors.
 - **2026-12-22 — Command availability verified per release against official servers; full command-format audit.** All 37 profiles (1.0–26.4.1) were re-verified against the matching official Java server `help` output for every release family (48 measured releases from 1.2.5 to 26.4.1); the per-version command sets in `js/versions.js` now match the server lists item by item (1.4.2 is its own profile `legacy-1.4.2` adding `/clear`, `/tell`, `/weather`, `/gamerule`, `/spawnpoint`, `/difficulty`; 1.13.1 adds `forceload`; 1.13.2 adds `loot`/`schedule`/`teammsg`; 1.21.2 adds `rotate`; 1.21.5 adds `test`; 1.21.6 adds `dialog`/`version`/`waypoint`; 1.21.9 adds `fetchprofile`; 1.21.11 adds `stopwatch`; 26.1 adds `swing`; 26.3 adds `compute`/`posteffect`; `/unpublish` was removed because it is absent from the 26.2/26.4 server command lists). Legacy syntax generation was fixed to match real servers: numeric `gamemode`/`difficulty`/`enchant`/`effect`/`xp`/`time` values, `/give` with numeric item IDs and player-name targets on 1.4.2 and earlier (no `@p` selectors), version-specific `/clear`/`/xp`/`/title`/`/playsound`/`/execute` sub-forms, and `/kill` requiring a target before 1.13. A full format audit of every command form then fixed: `/experience query` emitting an unsupported numeric amount; `/spreadplayers under` gated to 1.16+ and placed before `<respectTeams>`; `/time of <clock> rate` keeping the clock prefix on 26.1+; `/execute if data` requiring a non-empty NBT path; `/summon` entity attribute NBT switching from `Attributes`/`Name`/`Base` to `attributes`/`id`/`base` at 1.21 (with `generic.` prefixes removed at 1.21.2); `/data merge` default `CustomName` switching from a JSON string to structured SNBT at 1.21.5; single-yaw `<angle>` labels for `/spawnpoint` and `/setworldspawn`; `/title` version hints; `NoGravity` gated to 1.9+; and `/execute` no longer emitting a redundant `positioned ~ ~ ~`. Default generation was re-audited across all 37 profiles (2,651 commands, 0 errors).
 - **2026-12-22 — Fixed all pixel textures with 8×8 low-resolution derived icons.** Item, block, entity, effect and particle icons now use 8×8 downscaled and color-quantized derivatives built from 26.4.1 assets (3,287 entries) instead of procedural placeholders; no original 16×16 textures are bundled, and the UI, layout and line icons remain unchanged.
 - **2026-12-21 — Added more languages.** The website and this README are now bilingual: an `EN / 中文` switch in the top bar translates the whole interface (menus, generator, pickers with English-primary rows, wizards, settings, AI chat and error messages) and the choice is remembered in `localStorage` (`mcgen.lang.v1`); the AI assistant replies in English when the English UI is active, and this README gained a full English version plus this changelog.
@@ -270,7 +272,7 @@ All 37 profiles (covering every release from 1.0 to 26.4.1) have now been exerci
 此仓库完全由 AI 托管
 
 一个纯静态的 Minecraft Java 版指令生成网站：**先选版本 → 再选指令 → 只填数值 → 复制指令**。
-包含 37 个版本档案、105 个正式版、108 个指令与工具入口，所有选择器都内置完整注册表，支持中文名 / 英文名 / 英文 ID 搜索与滑动选择；可选接入 AI 对话生成指令，也可选启动本地服务端做真实语法验证。
+包含 37 个版本档案、105 个正式版、108 个指令与工具入口，所有选择器均按当前版本过滤注册表，支持中文名 / 英文名 / 英文 ID 搜索与滑动选择；可选接入 AI 对话生成指令，也可选启动本地服务端做真实语法验证。
 
 **语言**：站内顶栏的 `EN / 中文` 按钮可一键切换界面语言（选择保存在浏览器 `localStorage` 的 `mcgen.lang.v1`）；英文模式下注册表选择器以英文名为主、中文名为副，AI 助手也会用英文回答。
 
@@ -304,6 +306,7 @@ js/
   versions.js           37 个版本档案、105 个正式版、指令可用性表（CMD_SINCE / CMD_REMOVED）
   gamerules.js          各版本游戏规则名称（1.21.11 前 camelCase，之后 snake_case）
   commands.js           指令顺序、别名、JSON 文本 / SNBT / 颜色 / 附魔等通用构造工具
+  option-since.js       所有选择器选项的最早可用版本与物品-附魔兼容映射
   desc.js               中文名映射、像素风 16×16 图标绘制（按类别程序化生成）、线性图标
   forms-a…f.js          64 个表单型指令（含 itemmodel / book / sign / drop / selector 五个工具）
   picker.js             全局滑动选择器（搜索、键盘上下键、触屏适配、分块渲染）
@@ -521,5 +524,6 @@ cpolar http 8790
 
 ## Changelog
 
+- **2026-12-23 — 按版本分组所有选择器选项，并按物品动态分组 `/give` 可选项。** 新增 `js/option-since.js`，记录附魔、状态效果、药水、属性、粒子、群系、实体、伤害类型、结构与音效等每个可选选项的最早可用正式版，以及由 26.4 官方服务端标签推导的物品-附魔兼容映射；所有选择器均按当前版本过滤，`/effect` 与 `/enchant` 只列出该版本存在的 ID，各徽标数量随版本动态更新。`/give` 的附魔、存储附魔、染色、药水内容与耐久损耗选项按所选物品自动分组，并提供「强制附加任意附魔」开关（仍校验版本存在性，允许 NBT 强制绕过物品类型与互斥限制）。旧版附魔 NBT 同步按真实服务端修正：1.8–1.10 用 `ench` + 数字短整型 ID，1.11–1.12 用 `Enchantments` + 数字短整型 ID，1.13 起用字符串 ID。已用 1.8、1.11、1.13、1.20.5、26.4 官方服务端各校验一条勾选全部可用选项的代表指令，37 个档案全量复验 0 错误。
 - **2026-12-22 — 按版本用官方服务端逐版本校验指令可用性，并全量核查指令格式。** 37 个档案（1.0–26.4.1）均按对应正式版官方 Java 服务端 `help` 列表重新核对，覆盖 1.2.5 至 26.4.1 共 48 个实测版本；`js/versions.js` 中的各版本指令集已与服务端 `help` 逐条一致（1.4.2 单独成档 `legacy-1.4.2`，新增 `/clear`、`/tell`、`/weather`、`/gamerule`、`/spawnpoint`、`/difficulty`；1.13.1 新增 `forceload`；1.13.2 新增 `loot`/`schedule`/`teammsg`；1.21.2 新增 `rotate`；1.21.5 新增 `test`；1.21.6 新增 `dialog`/`version`/`waypoint`；1.21.9 新增 `fetchprofile`；1.21.11 新增 `stopwatch`；26.1 新增 `swing`；26.3 新增 `compute`/`posteffect`；移除了 `/unpublish`，因为 26.2/26.4 服务端命令列表中不存在）。旧版语法生成已按真实服务端修正：`gamemode`/`difficulty`/`enchant`/`effect`/`xp`/`time` 的数字取值、1.4.2 及更早 `/give` 的物品数字 ID 与玩家名目标（无 `@p` 选择器）、按版本区分的 `/clear`/`/xp`/`/title`/`/playsound`/`/execute` 子表单，以及 1.13 前 `/kill` 必须带目标。随后全量核查了所有指令表单的生成格式并修复：`/experience query` 多输出数值参数；`/spreadplayers under` 限定 1.16+ 且放在 `<respectTeams>` 之前；26.1+ `/time of <clock> rate` 保留时钟前缀；`/execute if data` 补齐必填 NBT 路径；`/summon` 实体属性 NBT 在 1.21 由 `Attributes`/`Name`/`Base` 切换为 `attributes`/`id`/`base`（1.21.2 移除 `generic.` 前缀）；`/data merge` 默认 `CustomName` 在 1.21.5 起改为结构化 SNBT；`/spawnpoint` 与 `/setworldspawn` 的角度提示改为单个 yaw 值；修正 `/title` 版本提示；`NoGravity` 限定 1.9+；`/execute` 不再输出多余的 `positioned ~ ~ ~`。全部 37 个档案的默认输出已重新审计（2,651 条指令，0 错误）。
 - **2026-12-22 — Fixed all pixel textures with 8×8 low-resolution derived icons.** Item, block, entity, effect and particle icons now use 8×8 downscaled and color-quantized derivatives built from 26.4.1 assets (3,287 entries) instead of procedural placeholders; no original 16×16 textures are bundled, and the UI, layout and line icons remain unchanged.

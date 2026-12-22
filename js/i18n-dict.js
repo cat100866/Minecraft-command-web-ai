@@ -2,6 +2,20 @@
 (function () {
   const MC = window.MC = window.MC || {};
   MC.i18nEn = {
+  "附魔候选按所选物品与该版本注册表自动分组；1.21+ 使用 enchantments 组件，1.20.5+ 映射为 {附魔:等级}，旧版写入 Enchantments 列表。": "Enchantment choices are grouped by the selected item and the version registry; 1.21+ uses the enchantments component, 1.20.5+ maps to {enchantment:level}, and older versions write the Enchantments list.",
+  "强制附加任意附魔": "Force-add any enchantment",
+  "关闭时只列出适用于当前物品的附魔；开启后可使用该版本全部附魔（NBT 强制写入，能绕过物品类型与互斥限制，但不适用于该物品的附魔会被游戏忽略）。": "When off, only enchantments valid for the selected item are listed; when on, all enchantments existing in this version can be force-written via NBT (bypassing item-type and exclusivity limits, though inapplicable enchantments are ignored in-game).",
+  "写入 dyed_color / display:{color:...}，仅皮革盔甲与可染色物品有效。": "Writes dyed_color / display:{color:...}; only effective on leather armor and other dyeable items.",
+  "按所选物品显示可用选项：药水内容、不可破坏、耐久损耗与原始组件输入。": "Available options adapt to the selected item: potion contents, unbreakable, durability damage, and raw component input.",
+  "搜索并选择要给予的物品与数量；下方附魔、染色、药水等选项随物品自动分组。": "Search and choose the item and count; enchantments, dye, potion and other options below are grouped automatically by the selected item.",
+  "1.5 – 1.12 使用数字效果 ID 自动换算；仅列出该版本已有的效果。": "In 1.5–1.12 the numeric effect ID is converted automatically; only effects existing in this version are listed.",
+  "仅列出该版本已有的状态效果。": "Only status effects existing in this version are listed.",
+  "仅列出该版本已有的附魔。": "Only enchantments existing in this version are listed.",
+  "仅列出该版本已有的实体，含生物、投掷物、展示实体、掉落物、船与矿车等。": "Only entities existing in this version are listed, including mobs, projectiles, display entities, dropped items, boats and minecarts.",
+  "仅列出该版本已有的粒子。": "Only particles existing in this version are listed.",
+  "仅列出该版本可用的音效 ID。": "Only sound IDs available in this version are listed.",
+  "仅列出该版本已有的伤害类型。": "Only damage types existing in this version are listed.",
+  "强制模式 · 该版本全部附魔": "Force mode · all enchantments in this version",
   "1.8 – 1.10.2 的 /title 只支持 title / subtitle / times / clear / reset（actionbar 1.11 起）。": "In 1.8–1.10.2, /title only supports title / subtitle / times / clear / reset (actionbar was added in 1.11).",
   "重生朝向角度（可选）": "Respawn facing angle (optional)",
   "0 或 ~（单个 yaw 角度；1.16.2 20w29a 起）": "0 or ~ (single yaw angle; since 1.16.2 20w29a)",

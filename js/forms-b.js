@@ -35,7 +35,7 @@
     desc: '召唤任意原版实体，并可配置名称、标签、AI、生命值、武器装备与任意生物 NBT。',
     render(pid) {
       const leg = V.isLegacy(pid);
-      const basic = F.grid(F.picker('entity', 'entity', '选择实体', 'minecraft:zombie', { badge: '163 种实体', help: '含全部生物、投掷物、展示实体、掉落物、船与矿车等。' }) +
+      const basic = F.grid(F.picker('entity', 'entity', '选择实体', 'minecraft:zombie', { badge: MC.pickerRows('entity').length + ' 种实体', help: '仅列出该版本已有的实体，含生物、投掷物、展示实体、掉落物、船与矿车等。' }) +
         F.coords('pos', '生成坐标', ['~', '~', '~']), 2) +
         F.grid(F.text('name', '自定义名称', '', { placeholder: '例如：守卫队长（留空不命名）' }) +
           F.text('tags', '计分板标签（Tags）', '', { mono: true, placeholder: 'boss, quest_1（英文逗号分隔）' }), 2) +
@@ -170,7 +170,7 @@
     desc: '把指定区域内的生物群系替换为目标群系，可只替换某一种群系。',
     render(pid) {
       return F.section('群系区域', '', F.grid(F.coords('from', '起点', ['~-16', '~-8', '~-16']) + F.coords('to', '终点', ['~16', '~24', '~16']), 2) +
-        F.grid(F.picker('biome', 'biome', '目标群系', 'minecraft:plains', { badge: '68 种群系' }) + F.text('filter', '仅替换此群系 / 标签（可选）', '', { optional: true, mono: true, placeholder: 'minecraft:forest 或 #minecraft:is_overworld', help: '留空表示替换区域内全部群系，对应 replace 子指令。' }), 2), { icon: 'leaf' });
+        F.grid(F.picker('biome', 'biome', '目标群系', 'minecraft:plains', { badge: MC.pickerRows('biome').length + ' 种群系' }) + F.text('filter', '仅替换此群系 / 标签（可选）', '', { optional: true, mono: true, placeholder: 'minecraft:forest 或 #minecraft:is_overworld', help: '留空表示替换区域内全部群系，对应 replace 子指令。' }), 2), { icon: 'leaf' });
     },
     build(pid) {
       const from = coords('from', '~-16 ~-8 ~-16'), to = coords('to', '~16 ~24 ~16'), biome = val('biome', 'minecraft:plains') || 'minecraft:plains', filter = val('filter', '');
@@ -185,7 +185,7 @@
     desc: '在指定位置生成结构、地物、模板或拼图。结构列表含 52 个 26.4.1 注册项（村庄、试炼密室、废弃营地等）。',
     render(pid) {
       return F.section('生成类型', '', F.segment('ptype', '类型', [{ v: 'structure', l: 'structure · 结构' }, { v: 'feature', l: 'feature · 地物' }, { v: 'template', l: 'template · 模板' }, { v: 'jigsaw', l: 'jigsaw · 拼图' }], 'structure') +
-        F.picker('structure', 'structure', '选择结构', 'minecraft:village_plains', { badge: '52 种' }) +
+        F.picker('structure', 'structure', '选择结构', 'minecraft:village_plains', { badge: MC.pickerRows('structure').length + ' 种' }) +
         F.text('feature', 'feature 地物 ID（feature 类型）', 'minecraft:trees_oak', { optional: true, mono: true, placeholder: 'minecraft:ore_diamond' }) +
         F.text('template', 'template 模板 ID（template 类型）', 'minecraft:village/plains/houses/plains_small_house_1', { optional: true, mono: true }) +
         F.text('pool', 'jigsaw 模板池 ID', 'minecraft:village/plains/town_centers', { optional: true, mono: true }) +

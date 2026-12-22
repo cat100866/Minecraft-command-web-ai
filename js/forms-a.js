@@ -47,6 +47,29 @@
     })).filter(r => r.cmd);
   }
   function colorInt(hex) { const s = String(hex || '').replace('#', ''); if (!/^[0-9a-fA-F]{6}$/.test(s)) return null; return parseInt(s, 16); }
+  const normItem = v => String(v == null ? '' : v).trim().replace(/^minecraft:/, '');
+  // 按当前物品 + 当前版本计算可用附魔与组件（1.20.5+ NBT 强制附魔可绕过物品/互斥限制，但版本不存在仍不可写）
+  function giveCompat(itemRaw, force) {
+    const id = normItem(itemRaw);
+    const avail = MC.pickerRows('enchant').map(r => r[0]);
+    const isBook = id === MC.ENCHANTED_BOOK;
+    const ok = (MC.ITEM_ENCHS && MC.ITEM_ENCHS[id]) || [];
+    // 附魔书可存储该版本任意附魔；强制模式也可绕过物品类别限制
+    const allowed = new Set((force || isBook) ? avail : avail.filter(e => ok.indexOf(e) >= 0));
+    return {
+      id, force: !!force, allowed, avail,
+      isBook: id === MC.ENCHANTED_BOOK,
+      isPotion: !!(MC.POTION_ITEMS && MC.POTION_ITEMS.has(id)),
+      isDye: !!(MC.LEATHER_DYE && MC.LEATHER_DYE.has(id)),
+      isDurable: !!(MC.DURABLE_ITEMS && MC.DURABLE_ITEMS.has(id)),
+      firstEnch: avail.find(e => allowed.has(e)) || ''
+    };
+  }
+  function setRowEnch(row, id) {
+    const field = row.querySelector('.picker-field[data-picker="enchant"]');
+    const input = field && field.querySelector('input[type="hidden"]');
+    if (input) { input.value = id ? 'minecraft:' + id : ''; MC.syncPickerField(field, input.value); }
+  }
 
   // ══════════ /give 物品 ══════════
   MC.defCmd({
@@ -71,38 +94,79 @@
         F.text('name', '自定义名称', '', { placeholder: '例如：Excalibur（留空则不改名）', help: '自动转换为 JSON 文本组件。' }),
         2) +
         F.textarea('lore', '物品描述（Lore）', '', { rows: 2, placeholder: '每行一条描述，例如：\n传说中被选中的剑\n攻击力 +5', help: '每行文字生成一条 Lore，直接每行写一条即可。' });
-      const ench = `<div class="dyn-list" id="ench-rows">${enchRow('minecraft:sharpness', 5)}</div><div class="dyn-actions"><button type="button" class="btn ghost small" data-add-ench>${MC.icon ? MC.icon('plus', 14) : '+'} 添加附魔</button></div>`;
-      const enchSection = F.section('附魔', '1.21+ 使用 enchantments 组件；1.20.5+ 自动映射为 {附魔:等级}；旧版写入 Enchantments 列表。', F.grid(
-        F.select('enchType', '附魔类型', [{ v: 'enchantments', l: '普通附魔（enchantments）' }, { v: 'stored_enchantments', l: '存储附魔（附魔书 stored_enchantments）' }], 'enchantments', { help: '给附魔书添加内容时请选择“存储附魔”。' }) + '<div></div>', 2) + ench, { icon: 'spark' });
+      const defEnchList = MC.pickerRows('enchant').map(r => r[0]);
+      const swordEnch = (MC.ITEM_ENCHS && MC.ITEM_ENCHS['diamond_sword']) || [];
+      const defEnch = (defEnchList.includes('sharpness') && swordEnch.includes('sharpness')) ? 'sharpness' :
+        (defEnchList.find(e => swordEnch.includes(e)) || '');
+      const ench = `<div class="dyn-list" id="ench-rows">${enchRow(defEnch ? 'minecraft:' + defEnch : '', 5)}</div><div class="dyn-actions"><button type="button" class="btn ghost small" data-add-ench>${MC.icon ? MC.icon('plus', 14) : '+'} 添加附魔</button></div>`;
+      const enchSection = F.section('附魔', '附魔候选按所选物品与该版本注册表自动分组；1.21+ 使用 enchantments 组件，1.20.5+ 映射为 {附魔:等级}，旧版写入 Enchantments 列表。',
+        F.grid(
+          F.toggle('forceEnch', '强制附加任意附魔', false, { help: '关闭时只列出适用于当前物品的附魔；开启后可使用该版本全部附魔（NBT 强制写入，能绕过物品类型与互斥限制，但不适用于该物品的附魔会被游戏忽略）。' }) +
+          `<div data-give-only="book">${F.select('enchType', '附魔类型', [{ v: 'enchantments', l: '普通附魔（enchantments）' }, { v: 'stored_enchantments', l: '存储附魔（附魔书 stored_enchantments）' }], 'enchantments', { help: '给附魔书添加内容时请选择“存储附魔”。' })}</div>`, 2) + ench, { icon: 'spark' });
       const attrSection = V.atLeast(pid, '1.21.2') ? F.section('属性修饰', '作为物品组件 attribute_modifiers 直接改写手持或穿戴时的属性。', `<div class="dyn-list" id="attr-rows">${attrRow()}</div><div class="dyn-actions"><button type="button" class="btn ghost small" data-add-attr>${MC.icon ? MC.icon('plus', 14) : '+'} 添加属性修饰</button></div>`, { icon: 'heart' }) : '';
+      const dyeField = name => `<div data-give-only="dye">${F.toggle('useDye', '为可染色物品上色', false, { help: '写入 dyed_color / display:{color:...}，仅皮革盔甲与可染色物品有效。' })}</div>` +
+        `<div id="dye-wrap" class="hidden">${F.field('染色', `<input type="color" class="color-input" name="dyeColor" value="#ff5555">`)}</div>`;
       const model = V.atLeast(pid, '1.21.4') ? F.grid(
         F.text('itemModel', 'item_model 模型 ID', '', { mono: true, placeholder: 'minecraft:diamond_sword（留空不改）', optional: true, help: '指定物品使用的模型资源路径，1.21.4+ 可用。' }) +
         F.text('cmdFloats', 'custom_model_data · floats', '', { mono: true, placeholder: '1, 2.5（逗号分隔）', optional: true, help: '1.21.4+ 起 custom_model_data 变为复合映射。' }) +
         F.text('cmdStrings', 'custom_model_data · strings', '', { mono: true, placeholder: 'blade, fire（逗号分隔）', optional: true }) +
-        F.toggle('useDye', '为可染色物品上色', false, { help: '写入 dyed_color 组件，如皮革盔甲。' }),
-        2) + `<div id="dye-wrap" class="hidden">${F.field('染色', `<input type="color" class="color-input" name="dyeColor" value="#ff5555">`, { help: '选择颜色后自动换算为十进制 RGB 整数。' })}</div>` :
+        dyeField(), 2) :
         (modern ? F.grid(
           F.text('cmdLegacy', 'custom_model_data', '', { mono: true, placeholder: '例如 123（整数）', optional: true, help: '1.20.5 – 1.21.3 的 custom_model_data 是整数。' }) +
-          F.toggle('useDye', '为可染色物品上色', false, { help: '写入 dyed_color 组件，如皮革盔甲。' }), 2) + `<div id="dye-wrap" class="hidden">${F.field('染色', `<input type="color" class="color-input" name="dyeColor" value="#ff5555">`)}</div>` :
+          dyeField(), 2) :
           F.grid(
             F.number('cmdLegacy', 'CustomModelData（旧版 NBT）', 0, { min: 0, step: 1, help: '0 表示不写入；适用于 1.13 – 1.20.4 的 CustomModelData / 1.8 – 1.12 的 dataTag。' }) +
-            F.toggle('useDye', '为可染色物品上色', false, { help: '旧版写入 display:{color:...}。' }), 2) + `<div id="dye-wrap" class="hidden">${F.field('染色', `<input type="color" class="color-input" name="dyeColor" value="#ff5555">`)}</div>`);
-      const extra = F.section('特殊组件与高级覆盖', '药水、不可破坏、耐久损耗与原始组件输入。',
+            dyeField(), 2));
+      const extra = F.section('特殊组件与高级覆盖', '按所选物品显示可用选项：药水内容、不可破坏、耐久损耗与原始组件输入。',
         F.grid(
           F.toggle('unbreakable', '不可破坏（unbreakable）', false) +
-          F.number('damage', '已损耗耐久（damage）', 0, { min: 0, max: 100000, help: '0 表示新物品，不写入 damage 组件。' }), 2) +
-        F.picker('potion', 'potion', '药水内容（potion_contents）', '', { optional: true, help: '仅对药水、喷溅药水、滞留药水、药箭有效；留空不写入。' }) +
+          `<div data-give-only="durable">${F.number('damage', '已损耗耐久（damage）', 0, { min: 0, max: 100000, help: '0 表示新物品，不写入 damage 组件。' })}</div>`, 2) +
+        `<div data-give-only="potion">${F.picker('potion', 'potion', '药水内容（potion_contents）', '', { optional: true, help: '仅对药水、喷溅药水、滞留药水、药箭有效；留空不写入。' })}</div>` +
         F.textarea('raw', modern ? '自定义组件（高级，可选）' : '自定义 NBT（高级，可选）', '', { mono: true, rows: 2, placeholder: modern ? '[enchantments={sharpness:5},unbreakable={}]' : '{Enchantments:[{id:"sharpness",lvl:5}]}', optional: true, help: modern ? '填写后将完全覆盖上方生成的所有组件（含方括号）。' : '填写后将完全覆盖上方生成的 NBT（含花括号；1.13+ 放在物品名后，1.8–1.12 放在数量与数据值之后）。' }),
         { icon: 'chip' });
-      return target + F.section('选择物品', '搜索并选择要给予的物品与数量。', d + quality, { icon: 'box' }) + enchSection + attrSection + F.section('模型、外观与特殊数据', '模型替换、自定义模型数据、染色、药水与高级覆盖。', model + extra, { icon: 'wand' });
+      return target + F.section('选择物品', '搜索并选择要给予的物品与数量；下方附魔、染色、药水等选项随物品自动分组。', d + quality, { icon: 'box' }) + enchSection + attrSection + F.section('模型、外观与特殊数据', '模型替换、自定义模型数据、染色、药水与高级覆盖。', model + extra, { icon: 'wand' });
     },
     afterRender(rootEl) {
       const add = rootEl.querySelector('[data-add-ench]');
-      if (add) add.addEventListener('click', () => { rootEl.querySelector('#ench-rows').insertAdjacentHTML('beforeend', enchRow('', 1)); MC.bindPickers(rootEl); });
+      if (add) add.addEventListener('click', () => {
+        const pid = (MC.App && MC.App.state && MC.App.state.pid) || '26.4.1';
+        const c = giveCompat(val('item', 'minecraft:diamond_sword'), checked('forceEnch'));
+        rootEl.querySelector('#ench-rows').insertAdjacentHTML('beforeend', enchRow(c.firstEnch ? 'minecraft:' + c.firstEnch : '', 1));
+        MC.bindPickers(rootEl);
+        if (sync) sync();
+      });
       const addA = rootEl.querySelector('[data-add-attr]');
       if (addA) addA.addEventListener('click', () => { rootEl.querySelector('#attr-rows').insertAdjacentHTML('beforeend', attrRow()); MC.bindPickers(rootEl); });
       const dye = rootEl.querySelector('[name="useDye"]'), wrap = rootEl.querySelector('#dye-wrap');
-      if (dye && wrap) { const sync = () => wrap.classList.toggle('hidden', !dye.checked); dye.addEventListener('change', sync); sync(); }
+      let syncDye = () => {};
+      if (dye && wrap) { syncDye = () => wrap.classList.toggle('hidden', !dye.checked); dye.addEventListener('change', syncDye); }
+      const itemIn = rootEl.querySelector('input[name="item"]'), forceIn = rootEl.querySelector('[name="forceEnch"]');
+      function sync() {
+        const c = giveCompat(itemIn ? itemIn.value : 'minecraft:diamond_sword', forceIn && forceIn.checked);
+        MC.PickerFilters.enchant = row => c.allowed.has(row[0]);
+        MC.PickerContext.enchant = c.force ? '强制模式 · 该版本全部附魔' : ('仅适用于 ' + (c.id || '当前物品'));
+        rootEl.querySelectorAll('[data-give-only]').forEach(el => {
+          const k = el.dataset.giveOnly;
+          const show = k === 'book' ? (c.isBook || c.force) :
+            k === 'potion' ? c.isPotion : k === 'dye' ? c.isDye : k === 'durable' ? c.isDurable : true;
+          el.classList.toggle('hidden', !show);
+          if (!show) el.querySelectorAll('input').forEach(i => {
+            if (i.type === 'checkbox') i.checked = false;
+            else if (i.type === 'hidden') i.value = '';
+            else if (i.type === 'number') i.value = '0';
+          });
+        });
+        rootEl.querySelectorAll('[data-ench-row]').forEach(row => {
+          const f = row.querySelector('.picker-field[data-picker="enchant"]');
+          const inp = f && f.querySelector('input[type="hidden"]');
+          const cur = inp ? normItem(inp.value) : '';
+          if (cur && !c.allowed.has(cur)) setRowEnch(row, c.firstEnch);
+        });
+        syncDye();
+      }
+      if (itemIn) { itemIn.addEventListener('change', sync); itemIn.addEventListener('input', sync); }
+      if (forceIn) forceIn.addEventListener('change', sync);
+      sync();
     },
     build(pid) {
       const noSel = V.noSelector(pid);
@@ -111,15 +175,18 @@
       const item = val('item', 'minecraft:diamond_sword') || 'minecraft:diamond_sword';
       const modern = V.atLeast(pid, '1.20.5'), raw = val('raw', '');
       const name = val('name', ''), lore = val('lore', '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-      const enchType = val('enchType', 'enchantments'), enchRows = readEnchRows(MC.form.root());
-      const dyeOn = checked('useDye'), dye = colorInt(val('dyeColor', '#ff5555'));
-      const potion = val('potion', '');
+      const c = giveCompat(item, checked('forceEnch'));
+      const enchType = (c.isBook || c.force) ? val('enchType', 'enchantments') : 'enchantments';
+      const enchRows = readEnchRows(MC.form.root()).filter(r => c.allowed.has(normItem(r.id)));
+      const dyeOn = c.isDye && checked('useDye'), dye = colorInt(val('dyeColor', '#ff5555'));
+      const potion = c.isPotion ? val('potion', '') : '';
 
       // 旧版 1.7.2 – 1.12.2：/give <player> <item> <count> <damage> <nbt>
       if (V.isLegacy(pid)) {
         if (raw) return `/give ${target} ${item} ${count} 0 ${raw.startsWith('{') ? raw : '{' + raw + '}'}`;
         const n = [];
-        if (enchRows.length) n.push(`${enchType === 'stored_enchantments' ? 'StoredEnchantments' : 'Enchantments'}:${C.enchNbt(enchRows)}`);
+        const enchField = C.enchNbt(enchRows, pid, enchType === 'stored_enchantments');
+        if (enchField) n.push(enchField);
         if (name || lore.length || (dyeOn && dye !== null)) {
           const disp = [];
           if (name) disp.push(`Name:${C.textSnbt(pid, { text: name })}`);
@@ -137,7 +204,8 @@
       if (!modern) {
         if (raw) return `/give ${target} ${item}${raw.startsWith('{') ? raw : '{' + raw + '}'} ${count}`;
         const n = [];
-        if (enchRows.length) n.push(`${enchType === 'stored_enchantments' ? 'StoredEnchantments' : 'Enchantments'}:${C.enchNbt(enchRows)}`);
+        const enchField = C.enchNbt(enchRows, pid, enchType === 'stored_enchantments');
+        if (enchField) n.push(enchField);
         const disp = [];
         if (name) disp.push(`Name:${C.textSnbt(pid, { text: name })}`);
         if (lore.length) disp.push(`Lore:[${lore.map(l => C.textSnbt(pid, { text: l })).join(',')}]`);
@@ -156,7 +224,7 @@
       if (name) comps.push(`custom_name=${C.textSnbt(pid, { text: name })}`);
       if (lore.length) comps.push(`lore=[${lore.map(l => C.textSnbt(pid, { text: l })).join(',')}]`);
       if (checked('unbreakable')) comps.push('unbreakable={}');
-      const dmg = Number(val('damage', '0')) || 0; if (dmg > 0) comps.push(`damage=${Math.floor(dmg)}`);
+      const dmg = c.isDurable ? (Number(val('damage', '0')) || 0) : 0; if (dmg > 0) comps.push(`damage=${Math.floor(dmg)}`);
       if (V.atLeast(pid, '1.21.4')) {
         const floats = val('cmdFloats', '').split(/[,\s]+/).filter(Boolean).map(x => { const v = Number(x); return Number.isFinite(v) ? (Number.isInteger(v) ? v.toFixed(1) + 'f' : v + 'f') : null; }).filter(Boolean);
         const strs = val('cmdStrings', '').split(/[,\s，]+/).map(s => s.trim()).filter(Boolean);

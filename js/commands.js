@@ -116,7 +116,23 @@
       return 'minecraft:' + id;
     },
     enchMap(rows) { return '{' + rows.map(r => r.id.replace(/^minecraft:/, '') + ':' + r.lvl).join(',') + '}'; },
-    enchNbt(rows) { return '[' + rows.map(r => `{id:"minecraft:${r.id.replace(/^minecraft:/,'')}",lvl:${r.lvl}}`).join(',') + ']'; },
+    // 附魔 NBT：1.8–1.10 用 ench，1.11–1.12 用 Enchantments，均使用数字 short ID；
+    // 1.13–1.20.4 用 Enchantments + 字符串 ID；1.20.5+ 用数据组件（见 enchMap）。
+    enchNbt(rows, pid, stored) {
+      const num = MC.ENCH_NUM || {};
+      const legacy = pid && MC.versions.before(pid, '1.13');
+      const tag = stored ? 'StoredEnchantments' : (legacy && MC.versions.before(pid, '1.11') ? 'ench' : 'Enchantments');
+      const body = rows.map(r => {
+        const id = String(r.id == null ? '' : r.id).replace(/^minecraft:/, '');
+        const lvl = Math.max(1, Math.min(255, Math.round(Number(r.lvl) || 1)));
+        if (legacy) {
+          const n = num[id];
+          return n != null ? `{id:${n}s,lvl:${lvl}s}` : null;
+        }
+        return `{id:"minecraft:${id}",lvl:${lvl}}`;
+      }).filter(Boolean);
+      return body.length ? `${tag}:[${body.join(',')}]` : '';
+    },
     // 1.14（19w08a）起 SNBT 才支持单引号，此前一律只用双引号
     snbt(pid, s) {
       s = String(s == null ? '' : s);

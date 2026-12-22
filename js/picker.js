@@ -8,16 +8,20 @@
   let ov, modal, listEl, searchEl, titleEl, metaEl, footEl, sentinel, emptyEl, clearBtn;
   const S = { kind: '', rows: [], filtered: [], rendered: 0, sel: -1, onPick: null, optional: false, io: null, returnFocus: null };
   const CHUNK = 80;
-  const VERSIONED_KINDS = ['item', 'block', 'potion', 'attribute'];
+  // 所有注册表类选择项都按当前版本过滤；上下文过滤（如 give 按物品过滤附魔）由表单设置
+  MC.PickerFilters = MC.PickerFilters || {};
+  MC.PickerContext = MC.PickerContext || {};
+  const VERSIONED_KINDS = () => Object.keys(MC.OPTION_SINCE || {}).concat(['item', 'block', 'potion', 'attribute']);
 
   function verTag() {
     const st = MC.App && MC.App.state;
-    if (!st || !VERSIONED_KINDS.includes(S.kind)) return '';
+    if (!st || !VERSIONED_KINDS().includes(S.kind)) return '';
     const v = st.release || st.pid;
     return v ? ` · ${v} 可用` : '';
   }
   function metaText() {
-    return `共 ${S.rows.length.toLocaleString()} 个可选${KIND_TITLE[S.kind] || '选项'}${verTag()}`;
+    const ctx = MC.PickerContext[S.kind] || '';
+    return `共 ${S.rows.length.toLocaleString()} 个可选${KIND_TITLE[S.kind] || '选项'}${verTag()}${ctx ? ' · ' + ctx : ''}`;
   }
 
   function build() {
@@ -47,11 +51,13 @@
   function open(kind, opts = {}) {
     if (!ov) build();
     S.kind = kind; S.onPick = opts.onPick || null; S.optional = !!opts.optional; S.sel = -1; S.rendered = 0;
-    S.rows = MC.pickerRows(kind) || [];
+    const filter = opts.filter || MC.PickerFilters[kind] || null;
+    const baseRows = MC.pickerRows(kind) || [];
+    S.rows = filter ? baseRows.filter(filter) : baseRows;
     S.returnFocus = document.activeElement;
     titleEl.textContent = (opts.title || ('选择' + (KIND_TITLE[kind] || '选项')));
     ov.querySelector('#picker-icon').innerHTML = MC.icon(KIND_ICON[kind] || 'box', 18);
-    metaEl.textContent = `共 ${S.rows.length.toLocaleString()} 个可选${KIND_TITLE[kind] || '选项'}${verTag()}`;
+    metaEl.textContent = metaText();
     const cur = MC.normId(opts.value || '');
     searchEl.value = '';
     clearBtn = null;
