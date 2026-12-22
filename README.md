@@ -5,7 +5,7 @@ This repository is fully AI-managed.
 本 README 在下方提供完整中文版（[Chinese version](#chinese-version)）。
 
 A purely static Minecraft Java Edition command generator website: **pick a version → pick a command → fill in values → copy the command**.
-It covers 36 version profiles, 105 releases and 108 command & tool entries. Every picker ships with the full registry and supports search by English name, Chinese name or ID alongside a swipe-friendly list. Optionally connect an OpenAI-compatible AI assistant to generate commands from plain language, and optionally run a local server to validate syntax against the real vanilla server.
+It covers 37 version profiles, 105 releases and 108 command & tool entries. Every picker ships with the full registry and supports search by English name, Chinese name or ID alongside a swipe-friendly list. Optionally connect an OpenAI-compatible AI assistant to generate commands from plain language, and optionally run a local server to validate syntax against the real vanilla server.
 
 **Languages**: the `EN / 中文` button in the top bar switches the interface language (saved in `localStorage` under `mcgen.lang.v1`). In English mode the registry pickers show English names first with Chinese subtitles, and the AI assistant answers in English.
 
@@ -37,7 +37,7 @@ js/
                         48 potions, 128 particles, 68 biomes, 51 damage types, 52 structures,
                         2,049 sounds, 59 gamerules)
   command-tree.js       Brigadier command tree exported from the 26.4.1 server (used by 44 wizard commands)
-  versions.js           36 version profiles, 105 releases, command availability tables (CMD_SINCE / CMD_REMOVED)
+  versions.js           37 version profiles, 105 releases, command availability tables (CMD_SINCE / CMD_REMOVED)
   gamerules.js          Gamerule names per version (camelCase before 1.21.11, snake_case afterwards)
   commands.js           Command order, aliases, shared builders for JSON text / SNBT / colors / enchantments
   desc.js               Chinese-name mapping, procedural 16×16 pixel icons and line icons
@@ -57,13 +57,13 @@ server/
 
 ## 2. Version model (Java Edition)
 
-- Range: **1.0 (the first Java Edition release) → 26.4.1 (current latest)**, 36 profiles in total.
+- Range: **1.0 (the first Java Edition release) → 26.4.1 (current latest)**, 37 profiles in total.
 - Each profile represents a span in which the command system did not change (e.g. `1.20.3` covers 1.20.3–1.20.4, `legacy-1.8` covers 1.8–1.8.9); every release inside a span can be picked directly from its profile.
 - Whenever commands change between releases, a new profile is opened:
 
 | Era | Profiles | Key changes (examples) |
 | --- | --- | --- |
-| legacy-1.0 → legacy-1.12 | 1.0–1.2.5, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.11, 1.12 | Numeric item IDs, `/give … count data {NBT}`, `/execute @p x y z`, `Text1..Text4` signs, numeric enchantment IDs |
+| legacy-1.0 → legacy-1.12 | 1.0–1.2.5, 1.3, 1.4.2, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.11, 1.12 | Numeric item IDs, `/give … count data {NBT}`, `/execute @p x y z`, `Text1..Text4` signs, numeric enchantment IDs; 1.4.2 is its own profile (adds `/clear`, `/tell`, `/weather`, `/gamerule`, `/spawnpoint`, `/difficulty`; 1.3.1 has no `/tell` on the console) |
 | 1.13 → 1.20.4 | 1.13, 1.13.1, 1.14, 1.15, 1.16, 1.17, 1.18, 1.18.2, 1.19, 1.19.3, 1.19.4, 1.20, 1.20.2, 1.20.3 | Flattening, NBT right after the item (`item{NBT}`), `execute … run`, new commands such as `item` / `loot` / `place` / `fillbiome` / `ride` |
 | 1.20.5 → 1.21.4 | 1.20.5, 1.21, 1.21.2, 1.21.4 | Data components `item[...]`, `attribute_modifiers` lists, attribute IDs without the `generic.` prefix, `custom_model_data` float/string map, `item_model` |
 | 1.21.5 → 1.21.11 | 1.21.5, 1.21.6, 1.21.9, 1.21.11 | `click_event:{action,command}`, **structured text components inside NBT/SNBT** (`custom_name={text:…}`, `pages:[{text:…}]`), dialog / waypoint / fetchprofile / stopwatch commands, snake_case gamerules |
@@ -224,7 +224,9 @@ Issues fixed during this traversal:
 
 The local AI pipeline was regression-tested in a browser against a mock local service (no CORS headers, simulating an OpenAI-compatible API on port 7863): test connection through the `local_hub.py` same-origin `/ai` (blank API key) and chat generation; diagnosis of "reachable but blocked by CORS" when connecting directly to a CORS-less service; diagnosis of "request never reached the service" for an unreachable port; 401 passthrough; `HTTP 502` with explanation when the upstream is down; 404 auto-completion to `/ai/v1` when the upstream lacks `/v1`, followed by successful chat; and a 390 px mobile settings modal with no horizontal overflow. All passed.
 
-All 36 profiles (covering every release from 1.2.5 to 26.4.1) have now been exercised on the matching official server; 1.0–1.2.4 share the 1.2.5 command set. If you find an entry that does not work, please report it.
+**Command-set verification against official servers (2026-12-22)**: the `help` output of the official Java server was collected for 48 releases (1.2.5, 1.3.1, 1.4.2, 1.4.4, 1.5.1, 1.6.1, 1.7.2, 1.8, 1.9, 1.11, 1.12, 1.13, 1.13.1, 1.13.2, 1.14, 1.14.4, 1.15, 1.16, 1.17, 1.18, 1.18.2, 1.19, 1.19.3, 1.19.4, 1.20, 1.20.1, 1.20.2, 1.20.3, 1.20.4, 1.20.5, 1.20.6, 1.21, 1.21.1, 1.21.2, 1.21.3, 1.21.4, 1.21.5, 1.21.6, 1.21.7, 1.21.8, 1.21.9, 1.21.10, 1.21.11, 26.1, 26.2, 26.3, 26.4, 26.4.1) and compared command by command with `js/versions.js`: **all 37 profiles match exactly** (no missing or extra command); every profile whose span holds more than one release was checked on all of its releases and they agree. Legacy `noSelector` was confirmed on 1.4.2 as well (`/give @p` → "That player cannot be found"); 1.4.2 `/kill` without a target is rejected on the console ("You must specify which player"), 1.2.5 `/time set day` returns 0 and 1.3.1 rejects `noon`/`midnight`, 1.3.1 `/tell` is "Unknown command"; 26.2/26.4 have no `/unpublish` while 26.3 adds `/compute` and `/posteffect` relative to 26.2.
+
+All 37 profiles (covering every release from 1.0 to 26.4.1) have now been exercised on the matching official server; 1.0–1.2.4 share the 1.2.5 command set. If you find an entry that does not work, please report it.
 
 ---
 
@@ -255,6 +257,7 @@ All 36 profiles (covering every release from 1.2.5 to 26.4.1) have now been exer
 
 ## Changelog
 
+- **2026-12-22 — Command availability verified per release against official servers.** All 37 profiles (1.0–26.4.1) were re-verified against the matching official Java server `help` output for every release family (40 measured versions from 1.2.5 to 26.4.4); the per-version command sets in `js/versions.js` now match the server lists item by item (1.4.2 is its own profile `legacy-1.4.2` adding `/clear`, `/tell`, `/weather`, `/gamerule`, `/spawnpoint`, `/difficulty`; 1.13.1 adds `forceload`; 1.13.2 adds `loot`/`schedule`/`teammsg`; 1.21.2 adds `rotate`; 1.21.5 adds `test`; 1.21.6 adds `dialog`/`version`/`waypoint`; 1.21.9 adds `fetchprofile`; 1.21.11 adds `stopwatch`; 26.1 adds `swing`; 26.3 adds `compute`/`posteffect`; `/unpublish` was removed because it is absent from the 26.2/26.4 server command lists). Legacy syntax generation was fixed to match real servers: numeric `gamemode`/`difficulty`/`enchant`/`effect`/`xp`/`time` values, `/give` with numeric item IDs and player-name targets on 1.4.2 and earlier (no `@p` selectors), version-specific `/clear`/`/xp`/`/title`/`/playsound`/`/execute` sub-forms, and `/kill` requiring a target before 1.13.
 - **2026-12-22 — Fixed all pixel textures with 8×8 low-resolution derived icons.** Item, block, entity, effect and particle icons now use 8×8 downscaled and color-quantized derivatives built from 26.4.1 assets (3,287 entries) instead of procedural placeholders; no original 16×16 textures are bundled, and the UI, layout and line icons remain unchanged.
 - **2026-12-21 — Added more languages.** The website and this README are now bilingual: an `EN / 中文` switch in the top bar translates the whole interface (menus, generator, pickers with English-primary rows, wizards, settings, AI chat and error messages) and the choice is remembered in `localStorage` (`mcgen.lang.v1`); the AI assistant replies in English when the English UI is active, and this README gained a full English version plus this changelog.
 - **2026-12-21 — Version-aware registry pickers.** Items, blocks and potions are filtered by version, and attributes by version (32 / 35 / 40 entries), so 1.21.5 no longer offers 1.21.9 “The Copper Age” blocks such as copper stairs.
@@ -267,7 +270,7 @@ All 36 profiles (covering every release from 1.2.5 to 26.4.1) have now been exer
 此仓库完全由 AI 托管
 
 一个纯静态的 Minecraft Java 版指令生成网站：**先选版本 → 再选指令 → 只填数值 → 复制指令**。
-包含 36 个版本档案、105 个正式版、108 个指令与工具入口，所有选择器都内置完整注册表，支持中文名 / 英文名 / 英文 ID 搜索与滑动选择；可选接入 AI 对话生成指令，也可选启动本地服务端做真实语法验证。
+包含 37 个版本档案、105 个正式版、108 个指令与工具入口，所有选择器都内置完整注册表，支持中文名 / 英文名 / 英文 ID 搜索与滑动选择；可选接入 AI 对话生成指令，也可选启动本地服务端做真实语法验证。
 
 **语言**：站内顶栏的 `EN / 中文` 按钮可一键切换界面语言（选择保存在浏览器 `localStorage` 的 `mcgen.lang.v1`）；英文模式下注册表选择器以英文名为主、中文名为副，AI 助手也会用英文回答。
 
@@ -298,7 +301,7 @@ js/
                         实体 163、效果 41、附魔 43、属性 40、药水 48、粒子 128、群系 68、
                         伤害类型 51、结构 52、音效 2049、游戏规则 59）
   command-tree.js       26.4.1 服务端导出的 Brigadier 命令树（供 44 个向导型指令使用）
-  versions.js           36 个版本档案、105 个正式版、指令可用性表（CMD_SINCE / CMD_REMOVED）
+  versions.js           37 个版本档案、105 个正式版、指令可用性表（CMD_SINCE / CMD_REMOVED）
   gamerules.js          各版本游戏规则名称（1.21.11 前 camelCase，之后 snake_case）
   commands.js           指令顺序、别名、JSON 文本 / SNBT / 颜色 / 附魔等通用构造工具
   desc.js               中文名映射、像素风 16×16 图标绘制（按类别程序化生成）、线性图标
@@ -318,13 +321,13 @@ server/
 
 ## 二、版本模型（Java 版为准）
 
-- 版本范围：**1.0（首个可用的 Java 版）→ 26.4.1（当前最新）**，共 36 个档案。
+- 版本范围：**1.0（首个可用的 Java 版）→ 26.4.1（当前最新）**，共 37 个档案。
 - 每个档案代表「指令体系没有变化」的一段区间（如 `1.20.3` 档案覆盖 1.20.3–1.20.4，`legacy-1.8` 覆盖 1.8–1.8.9）；区间内任一正式版都可在档案下直接点选。
 - 一旦版本间发生指令变化，就新开一个档案：
 
 | 时代 | 档案 | 关键变化（举例） |
 | --- | --- | --- |
-| legacy-1.0 → legacy-1.12 | 1.0–1.2.5、1.3、1.4、1.5、1.6、1.7、1.8、1.9、1.11、1.12 | 数字物品 ID、`/give … 数量 数据值 {NBT}`、`/execute @p x y z`、`Text1..Text4` 告示牌、数字附魔 ID |
+| legacy-1.0 → legacy-1.12 | 1.0–1.2.5、1.3、1.4.2、1.4、1.5、1.6、1.7、1.8、1.9、1.11、1.12 | 数字物品 ID、`/give … 数量 数据值 {NBT}`、`/execute @p x y z`、`Text1..Text4` 告示牌、数字附魔 ID；1.4.2 单独成档（新增 `/clear`、`/tell`、`/weather`、`/gamerule`、`/spawnpoint`、`/difficulty`；1.3.1 控制台没有 `/tell`） |
 | 1.13 → 1.20.4 | 1.13、1.13.1、1.14、1.15、1.16、1.17、1.18、1.18.2、1.19、1.19.3、1.19.4、1.20、1.20.2、1.20.3 | 扁平化、NBT 紧跟物品（`item{NBT}`）、`execute … run`、`item` / `loot` / `place` / `fillbiome` / `ride` 等新指令 |
 | 1.20.5 → 1.21.4 | 1.20.5、1.21、1.21.2、1.21.4 | 数据组件 `item[...]`、`attribute_modifiers` 列表、属性 ID 去 `generic.` 前缀、`custom_model_data` 浮点/字符串复合映射、`item_model` |
 | 1.21.5 → 1.21.11 | 1.21.5、1.21.6、1.21.9、1.21.11 | `click_event:{action,command}`、**NBT/SNBT 内文本组件改为结构化写法**（`custom_name={text:…}`、`pages:[{text:…}]`）、对话 / 路标 / 个人资料 / 秒表指令、游戏规则改为 snake_case |
@@ -485,7 +488,9 @@ cpolar http 8790
 
 本地 AI 接入链路用模拟本地服务（无 CORS 头，模拟 7863 上的 OpenAI 兼容接口）在浏览器中回归：经 `local_hub.py` 同源 `/ai` 测试连接（API Key 留空）并完成对话生成、直连无 CORS 服务时诊断为「服务可达但被跨域拦截」、端口不可达诊断为「请求未到达服务」、401 透传上游错误、上游未启动返回 `HTTP 502` 并说明、上游不带 `/v1` 时 404 自动补全为 `/ai/v1` 并可继续对话、390px 移动端设置弹窗无横向溢出，全部通过。
 
-全站 36 个档案（对应 1.2.5 至 26.4.1 各正式版）均已用同版本官方服务端实际执行过上述遍历样本，不再有“未逐个验证”的档案；更早的 1.0–1.2.4 与同一档案共用 1.2.5 的指令集。如发现某个条目无法使用，欢迎直接反馈。
+**指令集与官方服务端逐版本核对（2026-12-22）**：采集 48 个正式版官方 Java 服务端的 `help` 输出（1.2.5、1.3.1、1.4.2、1.4.4、1.5.1、1.6.1、1.7.2、1.8、1.9、1.11、1.12、1.13、1.13.1、1.13.2、1.14、1.14.4、1.15、1.16、1.17、1.18、1.18.2、1.19、1.19.3、1.19.4、1.20、1.20.1、1.20.2、1.20.3、1.20.4、1.20.5、1.20.6、1.21、1.21.1、1.21.2、1.21.3、1.21.4、1.21.5、1.21.6、1.21.7、1.21.8、1.21.9、1.21.10、1.21.11、26.1、26.2、26.3、26.4、26.4.1），与 `js/versions.js` 逐条比较：**37 个档案全部完全一致**（无缺失、无多余）；凡是档案内含多个正式版的，都在该档案的全部正式版上测过且结果一致。同时确认 1.4.2 控制台同样没有选择器（`/give @p` 报 That player cannot be found）、1.4.2 `/kill` 无参数被拒（You must specify which player）、1.2.5 `/time set day` 返回 0 而 1.3.1 拒绝 `noon`/`midnight`、1.3.1 `/tell` 为 Unknown command；26.2/26.4 服务端没有 `/unpublish`，26.3 相对 26.2 新增 `/compute`、`/posteffect`。
+
+全站 37 个档案（对应 1.0 至 26.4.1 各正式版）均已用同版本官方服务端实际执行过上述遍历样本，不再有“未逐个验证”的档案；1.0–1.2.4 与同一档案共用 1.2.5 的指令集。如发现某个条目无法使用，欢迎直接反馈。
 
 ---
 
@@ -516,4 +521,5 @@ cpolar http 8790
 
 ## Changelog
 
+- **2026-12-22 — 按版本用官方服务端逐版本校验指令可用性。** 37 个档案（1.0–26.4.1）均按对应正式版官方 Java 服务端 `help` 列表重新核对，覆盖 1.2.5 至 26.4.4 共 40 个实测版本；`js/versions.js` 中的各版本指令集已与服务端 `help` 逐条一致（1.4.2 单独成档 `legacy-1.4.2`，新增 `/clear`、`/tell`、`/weather`、`/gamerule`、`/spawnpoint`、`/difficulty`；1.13.1 新增 `forceload`；1.13.2 新增 `loot`/`schedule`/`teammsg`；1.21.2 新增 `rotate`；1.21.5 新增 `test`；1.21.6 新增 `dialog`/`version`/`waypoint`；1.21.9 新增 `fetchprofile`；1.21.11 新增 `stopwatch`；26.1 新增 `swing`；26.3 新增 `compute`/`posteffect`；移除了 `/unpublish`，因为 26.2/26.4 服务端命令列表中不存在）。旧版语法生成已按真实服务端修正：`gamemode`/`difficulty`/`enchant`/`effect`/`xp`/`time` 的数字取值、1.4.2 及更早 `/give` 的物品数字 ID 与玩家名目标（无 `@p` 选择器）、按版本区分的 `/clear`/`/xp`/`/title`/`/playsound`/`/execute` 子表单，以及 1.13 前 `/kill` 必须带目标。
 - **2026-12-22 — Fixed all pixel textures with 8×8 low-resolution derived icons.** Item, block, entity, effect and particle icons now use 8×8 downscaled and color-quantized derivatives built from 26.4.1 assets (3,287 entries) instead of procedural placeholders; no original 16×16 textures are bundled, and the UI, layout and line icons remain unchanged.

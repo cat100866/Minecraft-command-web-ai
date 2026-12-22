@@ -10,9 +10,12 @@
   // ══════════ /title 标题 ══════════
   MC.defCmd({
     id: 'title', cat: 'text', icon: 'monitor', name: '屏幕标题', usage: '/title <目标> title|subtitle|actionbar|times <内容>', desc: '在玩家屏幕中央显示大标题、副标题、动作栏文字，或设置淡入淡出时间。',
-    render() {
-      return F.section('标题设置', '', F.text('target', '目标玩家', '@a', { mono: true }) +
-        F.segment('act', '显示位置 / 操作', [{ v: 'title', l: 'title · 主标题' }, { v: 'subtitle', l: 'subtitle · 副标题' }, { v: 'actionbar', l: 'actionbar · 动作栏' }, { v: 'times', l: 'times · 时间' }, { v: 'clear', l: 'clear · 清除' }, { v: 'reset', l: 'reset · 重置' }], 'title') +
+    render(pid) {
+      const acts = [{ v: 'title', l: 'title · 主标题' }, { v: 'subtitle', l: 'subtitle · 副标题' }, { v: 'actionbar', l: 'actionbar · 动作栏' }];
+      if (V.atLeast(pid, '1.11')) acts.push({ v: 'times', l: 'times · 时间' }); // 1.11 起 /title 才有 times
+      if (V.atLeast(pid, 'legacy-1.8')) acts.push({ v: 'clear', l: 'clear · 清除' }, { v: 'reset', l: 'reset · 重置' });
+      return F.section('标题设置', V.atLeast(pid, 'legacy-1.8') ? '' : '1.8 – 1.10.2 的 /title 只支持 title / subtitle / actionbar。', F.text('target', '目标玩家', '@a', { mono: true }) +
+        F.segment('act', '显示位置 / 操作', acts, 'title') +
         F.text('text', '显示文本', '欢迎来到我的世界', { placeholder: '纯文本，自动转为 JSON 文本组件' }) +
         F.grid(F.number('fadeIn', '淡入（刻）', 10, { min: 0 }) + F.number('stay', '停留（刻）', 70, { min: 0 }) + F.number('fadeOut', '淡出（刻）', 20, { min: 0 }), 3), { icon: 'monitor' });
     },

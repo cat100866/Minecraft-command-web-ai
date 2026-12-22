@@ -21,10 +21,10 @@
     return p.changes.some(c => /新增/.test(c)) && V.atLeast(p.id, '1.14');
   }
   function addedCount(p) {
-    try { const prev = V.profiles[p.rank - 2]; if (!prev || !prev.commands || !p.commands) return 0; return p.commands.filter(c => prev.commands.indexOf(c) < 0 && c !== 'tell').length + (p.changes.length ? 0 : 0); } catch (e) { return 0; }
+    try { const prev = V.profiles[p.rank - 2]; if (!prev || !prev.commands || !p.commands) return 0; return p.commands.filter(c => prev.commands.indexOf(c) < 0).length + (p.changes.length ? 0 : 0); } catch (e) { return 0; }
   }
   // 伪指令（工具型表单）在某版本是否显示
-  function pseudoVisible(def, pid) { if (def.pseudo) return !def.since || V.atLeast(pid, def.since); if (def.tree) return V.available(pid, def.id) || def.id === 'tell'; return V.available(pid, def.id); }
+  function pseudoVisible(def, pid) { if (def.pseudo) return !def.since || V.atLeast(pid, def.since); if (def.tree) return V.available(pid, def.id); return V.available(pid, def.id); }
   function commandsFor(pid) {
     const out = [];
     MC.cmdOrder.forEach(id => { const d = MC.cmdMap[id]; if (pseudoVisible(d, pid)) out.push(d); });

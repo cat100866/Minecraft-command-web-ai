@@ -6,23 +6,39 @@
   const int = (v, d = 0) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? n : d; };
   const float = (v, d = 0) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
 
+  // ── 版本语法辅助 ──
+  // 1.13 起 /gamemode 使用英文名；1.3.1 – 1.12.2 使用数字 ID（0 生存 / 1 创造 / 2 冒险 / 3 旁观，旁观 1.8+）；1.0 – 1.2.5 只有 0/1 且玩家在前。
+  const gmNum = m => ({ survival: '0', creative: '1', adventure: '2', spectator: '3' }[m] || '0');
+  // 1.13 起 /difficulty 使用英文名；1.4.2 – 1.12.2 使用数字 0–3。
+  const diffNum = d => ({ peaceful: '0', easy: '1', normal: '2', hard: '3' }[d] || '2');
+  // 1.7.2 及更早 /clear 没有 maxCount（/clear <player> [item] [data]）；1.8 起加入 maxCount。
+  // 旧版目标玩家：1.3.1 及更早（noSelector）只能填玩家名。
+  // 1.4.2 – 1.12.2 的附魔 ID（1.13 移除数字附魔，改为命名空间 ID）。
+  const ENCH_OLD = { protection: 0, fire_protection: 1, feather_falling: 2, blast_protection: 3, projectile_protection: 4, respiration: 5, aqua_affinity: 6, thorns: 7, depth_strider: 8, frost_walker: 9, binding_curse: 10, sharpness: 16, smite: 17, bane_of_arthropods: 18, knockback: 19, fire_aspect: 20, looting: 21, sweeping: 22, efficiency: 32, silk_touch: 33, unbreaking: 34, fortune: 35, power: 48, punch: 49, flame: 50, infinity: 51, luck_of_the_sea: 61, lure: 62, mending: 70, vanishing_curse: 71 };
+  // 1.5.1 – 1.12.2 的状态效果 ID（1.13 改为命名空间 ID）。
+  const EFFECT_OLD = { speed: 1, slowness: 2, haste: 3, mining_fatigue: 4, strength: 5, instant_health: 6, instant_damage: 7, jump_boost: 8, nausea: 9, regeneration: 10, resistance: 11, fire_resistance: 12, water_breathing: 13, invisibility: 14, blindness: 15, night_vision: 16, hunger: 17, weakness: 18, poison: 19, wither: 20, health_boost: 21, absorption: 22, saturation: 23, glowing: 24, levitation: 25, luck: 26, unluck: 27, slow_falling: 28, conduit_power: 29, dolphins_grace: 30 };
+
   // ══════════ /effect 状态效果 ══════════
   MC.defCmd({
     id: 'effect', cat: 'player', icon: 'potion', name: '状态效果', usage: '/effect give <目标> <效果> [秒数] [等级] [隐藏粒子]',
     desc: '给予或清除生物的状态效果，可设置持续时间（支持 infinite）、等级与是否隐藏粒子。',
     render(pid) {
       const leg = V.isLegacy(pid), inf = V.atLeast(pid, '1.19.4');
-      return F.section('效果操作', '', F.grid(F.segment('act', '操作', [{ v: 'give', l: 'give · 给予效果' }, { v: 'clear', l: 'clear · 清除效果' }], 'give') +
-        F.text('target', '目标选择器', '@s'), 2) +
-        F.picker('effect', 'effect', '状态效果', 'minecraft:speed', { badge: '41 种效果', optional: true }) +
+      const canClear = !V.before(pid, 'legacy-1.5');  // 1.5.1 起才有 clear 子操作
+      const acts = leg && !canClear ? [{ v: 'give', l: '给予效果' }] : [{ v: 'give', l: 'give · 给予效果' }, { v: 'clear', l: 'clear · 清除效果' }];
+      return F.section(leg ? '效果操作（旧版语法：/effect <目标> <效果> [秒] [等级] [隐藏粒子]）' : '效果操作', '', F.grid(F.segment('act', '操作', acts, 'give') +
+        F.text('target', V.noSelector(pid) ? '目标玩家名（1.3.1 不支持选择器）' : '目标选择器', V.noSelector(pid) ? 'Steve' : '@s'), 2) +
+        F.picker('effect', 'effect', '状态效果', 'minecraft:speed', { badge: '41 种效果', optional: true, help: leg ? '1.5 – 1.12 使用数字效果 ID 自动换算。' : '' }) +
         F.grid(F.text('duration', '持续时间（秒）', '30', { mono: true, help: inf ? '填数字（秒），或填 infinite 表示永久。' : '填数字（秒）；1000000 约等于 13 小时。' }) +
           F.number('amp', '等级（amplifier）', 0, { min: 0, max: 255, help: '0 = I 级，1 = II 级，以此类推。' }), 2) +
-        F.segment('hide', '粒子显示', [{ v: 'false', l: '显示粒子' }, { v: 'true', l: '隐藏粒子' }], 'false'), { icon: 'potion' });
+        (V.before(pid, 'legacy-1.8') ? '' : F.segment('hide', '粒子显示', [{ v: 'false', l: '显示粒子' }, { v: 'true', l: '隐藏粒子' }], 'false')), { icon: 'potion' });
     },
     build(pid) {
-      const t = val('target', '@s') || '@s', act = val('act', 'give'), eff = val('effect', 'minecraft:speed');
+      const t = V.noSelector(pid) ? (val('target', 'Steve') || 'Steve') : (val('target', '@s') || '@s');
+      const act = val('act', 'give'), eff = val('effect', 'minecraft:speed');
       const leg = V.isLegacy(pid);
-      let e = eff || 'minecraft:speed'; if (leg) e = e.replace(/^minecraft:/, '');
+      let e = eff || 'minecraft:speed';
+      if (leg) { const k = e.replace(/^minecraft:/, ''); e = String(EFFECT_OLD[k] !== undefined ? EFFECT_OLD[k] : k); }
       if (act === 'clear') return leg ? `/effect ${t} clear` : `/effect clear ${t}${eff ? ' ' + e : ''}`;
       let dur = val('duration', '30') || '30';
       const amp = Math.max(0, int(val('amp', '0'), 0)), hide = val('hide', 'false') === 'true';
@@ -41,16 +57,24 @@
     desc: '给主手或指定实体手持的物品添加一个附魔。1.21+ 使用数据驱动附魔注册表。',
     render(pid) {
       if (V.isLegacy(pid)) {
-        return F.section('附魔（旧版）', '1.4.4 – 1.12.2 使用数字附魔 ID。', F.grid(
-          F.text('target', '目标选择器', '@p') + F.text('legacyId', '数字附魔 ID', '16', { mono: true, help: '示例：16 = 锋利，13 = 耐久，35 = 经验修补（1.11+）。' }), 2) +
+        return F.section('附魔（旧版）', '1.4.2 – 1.12.2 使用数字附魔 ID；上面选择附魔后会自动换算成数字。', F.grid(
+          F.picker('enchant', 'enchantOld', '选择附魔', 'minecraft:sharpness', { badge: '26 种附魔' }) +
+          F.text('legacyId', '数字附魔 ID（可覆盖）', '', { mono: true, optional: true, placeholder: '例如 16 = 锋利、34 = 耐久' }), 2) +
+          F.text('target', V.noSelector(pid) ? '目标玩家名' : '目标选择器', V.noSelector(pid) ? 'Steve' : '@p') +
           F.number('level', '等级', 5, { min: 1, max: 127 }), { icon: 'spark' });
       }
       return F.section('附魔设置', '', F.grid(F.text('target', '目标选择器', '@s') + F.number('level', '等级', 5, { min: 1, max: 255, help: '通常不超过该附魔的最大等级；/enchant 允许更高但可能被视为无效。' }), 2) +
         F.picker('enchant', 'enchant', '选择附魔', 'minecraft:sharpness', { badge: '43 种附魔' }), { icon: 'spark' });
     },
     build(pid) {
-      const t = val('target', '@s') || '@s', lvl = Math.max(1, int(val('level', '5'), 5));
-      if (V.isLegacy(pid)) return `/enchant ${t} ${val('legacyId', '16') || '16'} ${lvl}`;
+      const lvl = Math.max(1, int(val('level', '5'), 5));
+      if (V.isLegacy(pid)) {
+        const t = V.noSelector(pid) ? (val('target', 'Steve') || 'Steve') : (val('target', '@p') || '@p');
+        const pick = String(val('enchantOld', 'minecraft:sharpness') || 'minecraft:sharpness').replace(/^minecraft:/, '');
+        const auto = ENCH_OLD[pick] !== undefined ? String(ENCH_OLD[pick]) : '16';
+        return `/enchant ${t} ${val('legacyId', '') || auto} ${lvl}`;
+      }
+      const t = val('target', '@s') || '@s';
       return `/enchant ${t} ${val('enchant', 'minecraft:sharpness') || 'minecraft:sharpness'} ${lvl}`;
     }
   });
@@ -98,13 +122,22 @@
   MC.defCmd({
     id: 'clear', cat: 'item', icon: 'trash', name: '清除物品', usage: '/clear <目标> [物品] [最大数量]',
     desc: '清空玩家背包，或只清除指定物品；可限制最多清除的数量。',
-    render() {
-      return F.section('清除设置', '', F.grid(F.text('target', '目标选择器', '@s') +
+    render(pid) {
+      const leg = V.isLegacy(pid), old8 = V.before(pid, 'legacy-1.8');
+      return F.section(leg ? '清除设置（旧版：/clear <玩家> [物品] [数据值] [数量]）' : '清除设置', '', F.grid(F.text('target', V.noSelector(pid) ? '目标玩家名' : '目标选择器', V.noSelector(pid) ? 'Steve' : '@s') +
         F.picker('item', 'item', '指定物品（可选）', '', { optional: true, help: '留空表示清除整个背包。' }), 2) +
-        F.number('maxCount', '最多清除数量', 0, { min: 0, max: 6400, help: '0 或留空 = 不限制数量。' }), { icon: 'trash' });
+        (old8 ? '' : F.number('maxCount', '最多清除数量', 0, { min: 0, max: 6400, help: '0 或留空 = 不限制数量。1.8 起支持。' })) +
+        (leg ? F.text('data', '物品数据值（旧版，可选）', '0', { mono: true, optional: true, help: '1.4.2 – 1.12.2 需要填写数字数据值，通常为 0。' }) : ''), { icon: 'trash' });
     },
-    build() {
-      const t = val('target', '@s') || '@s', item = val('item', ''), n = int(val('maxCount', '0'), 0);
+    build(pid) {
+      const t = V.noSelector(pid) ? (val('target', 'Steve') || 'Steve') : (val('target', '@s') || '@s'), item = val('item', ''), n = int(val('maxCount', '0'), 0);
+      if (V.isLegacy(pid)) {
+        const data = val('data', '0') || '0';
+        if (!item) return `/clear ${t}`;
+        const it = item.replace(/^minecraft:/, '');
+        if (V.before(pid, 'legacy-1.8')) return `/clear ${t} ${it}${data !== '0' ? ' ' + data : ''}`;
+        return `/clear ${t} ${it} ${data}${n > 0 ? ' ' + n : ''}`;
+      }
       if (!item) return `/clear ${t}`;
       return `/clear ${t} ${item}${n > 0 ? ' ' + n : ''}`;
     }
@@ -112,39 +145,42 @@
 
   // ══════════ /experience & /xp ══════════
   function xpRender(pid) {
-    const leg = V.isLegacy(pid), noSel = pid === 'legacy-1.0';
-    return F.section('经验操作', '', F.grid(F.segment('act', '操作', leg ? [{ v: 'add', l: '给予 / 扣除' }] : [{ v: 'add', l: 'add · 增加/扣除' }, { v: 'set', l: 'set · 设为' }, { v: 'query', l: 'query · 查询' }], 'add') +
-      F.text('target', noSel ? '目标玩家名（1.2.5 不支持选择器）' : '目标选择器', noSel ? 'Steve' : '@s', noSel ? { placeholder: '在线玩家名' } : {}), 2) +
-      (leg ? '' : F.segment('unit', '单位', [{ v: 'points', l: 'points · 经验点' }, { v: 'levels', l: 'levels · 等级' }], 'levels')) +
-      F.number('amount', '数值', 10, { step: 1, help: leg ? '正数增加经验，负数扣除经验。' : 'add 可为负数；set 为目标的最终数值。' }), { icon: 'star' });
+    const leg = V.isLegacy(pid), noSel = V.noSelector(pid), lv = V.atLeast(pid, 'legacy-1.4.2');
+    return F.section(leg ? (noSel ? '经验（旧版：/xp <玩家名> <数量>，1.0 – 1.2.5 只有经验球数量）' : '经验（旧版：/xp <数量>[L] <玩家>）') : '经验操作', '', F.grid(F.segment('act', '操作', leg ? [{ v: 'add', l: '给予 / 扣除' }] : [{ v: 'add', l: 'add · 增加/扣除' }, { v: 'set', l: 'set · 设为' }, { v: 'query', l: 'query · 查询' }], 'add') +
+      F.text('target', noSel ? '目标玩家名（1.3.1 不支持选择器）' : '目标选择器', noSel ? 'Steve' : '@s', noSel ? { placeholder: '在线玩家名' } : {}), 2) +
+      (leg ? (lv ? F.segment('unit', '单位', [{ v: 'points', l: '经验点' }, { v: 'levels', l: 'L · 等级' }], 'points') : '') : F.segment('unit', '单位', [{ v: 'points', l: 'points · 经验点' }, { v: 'levels', l: 'levels · 等级' }], 'levels')) +
+      F.number('amount', '数值', 10, { step: 1, help: leg ? '正数增加经验，负数扣除。' : 'add 可为负数；set 为目标的最终数值。' }), { icon: 'star' });
   }
   function xpBuild(pid, cmd) {
-    const noSel = pid === 'legacy-1.0';
+    const noSel = V.noSelector(pid);
     const leg = V.isLegacy(pid);
     const t = noSel ? (val('target', 'Steve') || 'Steve') : (val('target', '@s') || '@s');
-    const amt = int(val('amount', '10'), 10), unit = val('unit', 'levels');
-    if (noSel) return `/${cmd} ${t} ${amt}`; // 1.0 – 1.2.5：/xp <玩家名> <等级数>
-    if (leg) return `/${cmd} ${amt}${unit === 'levels' ? 'L' : ''} ${t}`;
+    const amt = int(val('amount', '10'), 10), unit = val('unit', 'points');
+    if (noSel) return `/${cmd} ${t} ${amt}`; // 1.0 – 1.3.2：/xp <玩家名> <数量>
+    if (leg) {
+      const lv = V.atLeast(pid, 'legacy-1.4.2') && unit === 'levels'; // 1.4.2 起支持 L
+      return `/${cmd} ${amt}${lv ? 'L' : ''} ${t}`;
+    }
     return `/${cmd} ${val('act', 'add')} ${t} ${amt} ${unit}`;
   }
   MC.defCmd({ id: 'experience', cat: 'player', icon: 'star', name: '经验', usage: '/experience add <目标> <数值> [points|levels]', desc: '增加、设置或查询玩家的经验点与经验等级。', render: xpRender, build: p => xpBuild(p, 'experience') });
   MC.defCmd({ id: 'xp', cat: 'player', icon: 'star', name: '经验（/xp）', usage: '/xp <数量>[L] <玩家>', desc: '/experience 的短别名；旧版 1.0 – 1.12.2 只提供 /xp。', render: xpRender, build: p => xpBuild(p, 'xp') });
 
   // ══════════ /gamemode、/defaultgamemode、/difficulty ══════════
-  const gmOpts = pid => { const o = [{ v: 'survival', l: 'survival · 生存' }, { v: 'creative', l: 'creative · 创造' }, { v: 'adventure', l: 'adventure · 冒险' }]; if (V.atLeast(pid, 'legacy-1.9')) o.push({ v: 'spectator', l: 'spectator · 旁观' }); return o; };
+  const gmOpts = pid => { const o = [{ v: 'survival', l: 'survival · 生存' }, { v: 'creative', l: 'creative · 创造' }]; if (!V.before(pid, 'legacy-1.5')) o.push({ v: 'adventure', l: 'adventure · 冒险' }); if (V.atLeast(pid, 'legacy-1.8')) o.push({ v: 'spectator', l: 'spectator · 旁观' }); return o; };
   MC.defCmd({
     id: 'gamemode', cat: 'player', icon: 'gamepad', name: '切换游戏模式', usage: '/gamemode <模式> [目标]',
     desc: '修改一个或多个玩家的游戏模式（生存、创造、冒险、旁观）。', render(pid) {
       const leg = V.isLegacy(pid);
-      return F.section('游戏模式', '', F.segment('mode', '模式', gmOpts(pid), 'creative') +
-        (leg ? F.grid(F.text('target', '目标玩家（1.12 及更早必须指定）', '@p', { placeholder: '@p / @a / @r / 玩家名', help: '1.12 及更早的 /gamemode 不会默认作用于自己，必须填写目标玩家；@p 表示最近的玩家（通常就是自己）。' }) + '<div></div>', 2) : F.text('target', '目标选择器', '@s', { placeholder: '@s', help: '可填 @s、@a、@p 或玩家名；留空等价于 @s。' })), { icon: 'gamepad' });
+      return F.section(leg ? '游戏模式（旧版数字 ID：0 生存 / 1 创造 / 2 冒险 / 3 旁观）' : '游戏模式', '', F.segment('mode', '模式', gmOpts(pid), 'creative') +
+        (leg ? F.grid(F.text('target', '目标玩家（1.12 及更早必须指定）', V.noSelector(pid) ? 'Steve' : '@p', { placeholder: V.noSelector(pid) ? '在线玩家名' : '@p / @a / @r / 玩家名', help: '1.12 及更早的 /gamemode 不会默认作用于自己，必须填写目标玩家；@p 表示最近的玩家（通常就是自己）。1.3.1 及更早只能填玩家名。' }) + '<div></div>', 2) : F.text('target', '目标选择器', '@s', { placeholder: '@s', help: '可填 @s、@a、@p 或玩家名；留空等价于 @s。' })), { icon: 'gamepad' });
     },
     build(pid) {
       const m = val('mode', 'creative'), leg = V.isLegacy(pid);
       if (leg) {
-        const t = val('target', '@p') || '@p';
-        const gm = { survival: 's', creative: 'c', adventure: 'a', spectator: 'sp' }[m] || m;
-        return `/gamemode ${gm} ${t}`;
+        const t = val('target', V.noSelector(pid) ? 'Steve' : '@p') || (V.noSelector(pid) ? 'Steve' : '@p');
+        if (pid === 'legacy-1.0') return `/gamemode ${t} ${m === 'creative' ? '1' : '0'}`; // 1.0 – 1.2.5：玩家在前，只有 0/1
+        return `/gamemode ${gmNum(m)} ${t}`; // 1.3.1 – 1.12.2：模式为数字
       }
       const t = val('target', '@s');
       return `/gamemode ${m}${t ? ' ' + t : ''}`;
@@ -153,12 +189,16 @@
   MC.defCmd({
     id: 'defaultgamemode', cat: 'player', icon: 'gamepad', name: '默认游戏模式', usage: '/defaultgamemode <模式>', desc: '设置新玩家加入服务器时的默认游戏模式。',
     render(pid) { return F.section('默认游戏模式', '', F.segment('mode', '模式', gmOpts(pid), 'survival'), { icon: 'gamepad' }); },
-    build(pid) { const m = val('mode', 'survival'); return `/defaultgamemode ${V.atLeast(pid, 'legacy-1.9') && m === 'spectator' ? 'spectator' : m}`; }
+    build(pid) {
+      const m = val('mode', 'survival');
+      if (V.isLegacy(pid)) return `/defaultgamemode ${gmNum(m)}`; // 1.3.1 – 1.12.2 使用数字
+      return `/defaultgamemode ${m}`;
+    }
   });
   MC.defCmd({
     id: 'difficulty', cat: 'world', icon: 'skull', name: '游戏难度', usage: '/difficulty <peaceful|easy|normal|hard>', desc: '设置世界的游戏难度；若锁定难度会同时解锁。',
-    render() { return F.section('难度', '', F.segment('level', '难度', [{ v: 'peaceful', l: 'peaceful · 和平' }, { v: 'easy', l: 'easy · 简单' }, { v: 'normal', l: 'normal · 普通' }, { v: 'hard', l: 'hard · 困难' }], 'normal'), { icon: 'skull' }); },
-    build() { return `/difficulty ${val('level', 'normal')}`; }
+    render(pid) { return F.section(V.isLegacy(pid) ? '难度（旧版数字 ID：0 和平 / 1 简单 / 2 普通 / 3 困难）' : '难度', '', F.segment('level', '难度', [{ v: 'peaceful', l: 'peaceful · 和平' }, { v: 'easy', l: 'easy · 简单' }, { v: 'normal', l: 'normal · 普通' }, { v: 'hard', l: 'hard · 困难' }], 'normal'), { icon: 'skull' }); },
+    build(pid) { const d = val('level', 'normal'); return `/difficulty ${V.isLegacy(pid) ? diffNum(d) : d}`; }
   });
 
   // ══════════ /teleport 与 /tp ══════════
@@ -167,6 +207,12 @@
       return F.section('传送（1.0 – 1.2.5）', '1.2.5 的 /tp 只支持“把玩家 A 传送到玩家 B 身边”，不支持坐标、朝向与选择器。', F.grid(
         F.text('tpFrom', '被传送的玩家', 'Steve', { placeholder: '在线玩家名' }) +
         F.text('tpTo', '目标玩家', 'Alex', { placeholder: '在线玩家名' }), 2), { icon: 'target' });
+    }
+    if (pid === 'legacy-1.3') {
+      return F.section('传送（1.3.1 – 1.3.2）', '1.3.1 的 /tp 支持“把玩家 A 传到玩家 B 身边”或坐标，但只能填写玩家名。', F.grid(
+        F.text('target', '被传送的玩家', 'Steve', { placeholder: '在线玩家名' }) +
+        F.segment('mode', '目的地类型', [{ v: 'coords', l: '传送到坐标' }, { v: 'entity', l: '传送到玩家' }], 'entity'), 2) +
+        F.coords('pos', '目标坐标', ['~', '~', '~']) + F.text('dest', '目标玩家', 'Alex', { placeholder: '在线玩家名' }), { icon: 'target' });
     }
     return F.section('传送目标', '', F.grid(F.text('target', '要被传送的实体', '@s', { placeholder: '@s / @a / @e[type=pig]' }) +
       F.segment('mode', '目的地类型', [{ v: 'coords', l: '传送到坐标' }, { v: 'entity', l: '传送到实体' }], 'coords'), 2) +
@@ -178,6 +224,12 @@
     if (pid === 'legacy-1.0') {
       const a = val('tpFrom', 'Steve') || 'Steve', b = val('tpTo', 'Alex') || 'Alex';
       return `/${cmd} ${a} ${b}`;
+    }
+    if (pid === 'legacy-1.3') {
+      // 1.3.1 的 /tp 控制台只有 [目标玩家] <目标玩家> 或 [目标玩家] <x> <y> <z>，且只接受玩家名
+      const a = val('target', 'Steve') || 'Steve';
+      if (val('mode', 'coords') === 'entity') return `/${cmd} ${a} ${val('dest', 'Alex') || 'Alex'}`;
+      return `/${cmd} ${a} ${coords('pos', '~ ~ ~')}`;
     }
     const t = val('target', '@s') || '@s';
     if (val('mode', 'coords') === 'entity') return `/${cmd} ${t} ${val('dest', '@p') || '@p'}`;
@@ -191,10 +243,10 @@
   MC.defCmd({
     id: 'spawnpoint', cat: 'player', icon: 'flag', name: '个人重生点', usage: '/spawnpoint <目标> <坐标> [朝向]', desc: '设置玩家或实体的个人重生点。',
     render(pid) {
-      return F.section('重生点', '', F.text('target', pid === 'legacy-1.0' ? '目标玩家名（1.2.5 不支持选择器）' : '目标选择器', pid === 'legacy-1.0' ? 'Steve' : '@s') + F.coords('pos', '重生坐标', ['~', '~', '~']) +
+      return F.section('重生点', '', F.text('target', V.noSelector(pid) ? '目标玩家名（1.4.2 及更早不支持选择器）' : '目标选择器', V.noSelector(pid) ? 'Steve' : '@s') + F.coords('pos', '重生坐标', ['~', '~', '~']) +
         (V.atLeast(pid, '1.16') ? F.text('rot', '朝向 yaw pitch（可选）', '', { optional: true, mono: true, placeholder: '0 0' }) : ''), { icon: 'flag' });
     },
-    build(pid) { const rot = V.atLeast(pid, '1.16') ? val('rot', '').trim() : ''; const dft = pid === 'legacy-1.0' ? 'Steve' : '@s'; return `/spawnpoint ${val('target', dft) || dft} ${coords('pos', '~ ~ ~')}${rot ? ' ' + rot : ''}`; }
+    build(pid) { const rot = V.atLeast(pid, '1.16') ? val('rot', '').trim() : ''; const dft = V.noSelector(pid) ? 'Steve' : '@s'; return `/spawnpoint ${val('target', dft) || dft} ${coords('pos', '~ ~ ~')}${rot ? ' ' + rot : ''}`; }
   });
   MC.defCmd({
     id: 'setworldspawn', cat: 'world', icon: 'flag', name: '世界出生点', usage: '/setworldspawn <坐标> [朝向]', desc: '设置世界的全局出生点，新玩家将在此处出现。',

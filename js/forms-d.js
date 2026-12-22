@@ -81,12 +81,13 @@
     desc: '通过上下文、条件与存储组合出强大的执行链：改变执行者/位置、判断条件、保存返回值，再运行一条指令。',
     render(pid) {
       if (!V.atLeast(pid, '1.13')) {
-        return F.section('旧版 execute（1.13 之前）', '1.12 及更早的 execute 没有 run 关键字：先指定执行者与坐标，可选地检测一个方块后再执行指令（1.8+ 支持 detect）。', F.grid(
+        const hasDetect = V.atLeast(pid, 'legacy-1.8'); // 1.8 起才有 detect 子句
+        return F.section('旧版 execute（1.13 之前）', '1.12 及更早的 execute 没有 run 关键字：先指定执行者与坐标，可选地检测一个方块后再执行指令' + (hasDetect ? '（1.8 起支持 detect）' : '（1.7.10 及更早没有 detect，也不支持坐标后的其他子句）') + '。', F.grid(
           F.text('lSel', '执行者选择器', '@p', { mono: true, help: '例如 @p、@a、@e[type=zombie] 或 Steve。' }) +
           F.coords('lPos', '执行坐标', ['~', '~', '~']), 2) +
-          F.grid(F.picker('block', 'lBlock', '检测方块（可选）', '', { optional: true, help: '留空表示不检测；1.8+ 填写后会在“检测坐标”处检测该方块，匹配时才执行。' }) +
+          (hasDetect ? F.grid(F.picker('block', 'lBlock', '检测方块（可选）', '', { optional: true, help: '留空表示不检测；填写后会在“检测坐标”处检测该方块，匹配时才执行。' }) +
             F.text('lData', '方块数据值 / 状态', '0', { mono: true, help: '1.12 可填数据值（如 0）或方块状态（如 facing=east）；1.8 – 1.10 只能填数据值。' }), 2) +
-          F.coords('lDetect', '检测坐标（仅检测方块时使用）', ['~', '~-1', '~']) +
+          F.coords('lDetect', '检测坐标（仅检测方块时使用）', ['~', '~-1', '~']) : '') +
           F.textarea('lRun', '要执行的指令（不需要斜杠）', 'say 你好，世界！', { mono: true, rows: 2 }), { icon: 'terminal' });
       }
       const condBase = [{ v: 'none', l: '不设置条件' }, { v: 'entity', l: 'entity · 存在实体' }, { v: 'block', l: 'block · 方块匹配' }, { v: 'blocks', l: 'blocks · 区域匹配' }, { v: 'score', l: 'score · 计分板分数' }];
@@ -136,7 +137,7 @@
     },
     build(pid) {
       if (!V.atLeast(pid, '1.13')) {
-        const sel = val('lSel', '@p') || '@p', pos = coords('lPos', '~ ~ ~'), blk = val('lBlock', '');
+        const sel = val('lSel', '@p') || '@p', pos = coords('lPos', '~ ~ ~'), blk = V.atLeast(pid, 'legacy-1.8') ? val('lBlock', '') : '';
         const det = blk ? ` detect ${coords('lDetect', '~ ~-1 ~')} ${blk} ${val('lData', '0') || '0'}` : '';
         return `/execute ${sel} ${pos}${det} ${F.stripSlash(val('lRun', 'say 你好，世界！') || 'say 你好，世界！')}`;
       }

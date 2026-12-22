@@ -20,7 +20,7 @@
 
   const TITLE_META = {
     title: 'MC Command Studio · Minecraft Java Edition Command Generator (1.0 – 26.4.1)',
-    desc: 'Minecraft Java Edition command generator: covers all 105 releases from 1.0 to 26.4.1 in 36 version groups, with every vanilla command, a bilingual searchable slide picker, pixel icons, and copy-ready commands built from simple values.'
+    desc: 'Minecraft Java Edition command generator: covers all 105 releases from 1.0 to 26.4.1 in 37 version groups, with every vanilla command, a bilingual searchable slide picker, pixel icons, and copy-ready commands built from simple values.'
   };
 
   const KIND = {

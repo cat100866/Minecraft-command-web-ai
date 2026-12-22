@@ -267,7 +267,7 @@
   MC.Wiz.mount = function (pid, def, rootEl) { const html = render(pid, def, rootEl); requestAnimationFrame(() => bind(rootEl)); return html; };
   MC.Wiz.build = function () {
     const pid = (MC.App && MC.App.state && MC.App.state.pid) || '';
-    // 1.12 及更早的 /kill 必须带目标；缺省时按玩家自己执行补上 @s
+    // 1.12 及更早的 /kill 必须带目标（1.4.2 实测控制台无参数报 You must specify which player）；缺省时补上 @s
     const fix = out => (out === '/kill' && pid && MC.versions.before(pid, '1.13')) ? '/kill @s' : out;
     const tree = treeOf(S.cmd); if (!tree) return fix('/' + S.cmd);
     const parts = S.steps.map(tokenOf);

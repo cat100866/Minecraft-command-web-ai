@@ -54,9 +54,9 @@
     desc: '把任意物品直接放进玩家背包，可附带附魔、自定义名称、描述、属性修饰、染色、药水与物品模型。',
     render(pid) {
       const modern = V.atLeast(pid, '1.20.5'), legacy = V.isLegacy(pid), ancient = !V.atLeast(pid, 'legacy-1.7');
-      const noSel = pid === 'legacy-1.0';
+      const noSel = V.noSelector(pid);
       const target = F.grid(
-        F.text('target', noSel ? '目标玩家名（1.2.5 不支持选择器）' : '目标选择器', noSel ? 'Steve' : '@p', { placeholder: noSel ? '在线玩家名，如 Steve' : '@p / @s / @a / 玩家名', help: noSel ? '1.2.5 及更早没有 @p/@s 选择器，必须填写在线玩家名。' : '例如 @p、@a、@s 或 Steve。' }) +
+        F.text('target', noSel ? '目标玩家名（1.3.1 及更早不支持选择器）' : '目标选择器', noSel ? 'Steve' : '@p', { placeholder: noSel ? '在线玩家名，如 Steve' : '@p / @s / @a / 玩家名', help: noSel ? '1.3.1 及更早没有 @p/@s 选择器，必须填写在线玩家名。' : '例如 @p、@a、@s 或 Steve。' }) +
         (noSel ? '' : F.chips('快速选择', [{ l: '@p 最近玩家', v: '@p' }, { l: '@s 执行者', v: '@s' }, { l: '@a 所有玩家', v: '@a' }, { l: '@r 随机玩家', v: '@r' }], 'target')),
         2);
       if (ancient) {
@@ -105,7 +105,8 @@
       if (dye && wrap) { const sync = () => wrap.classList.toggle('hidden', !dye.checked); dye.addEventListener('change', sync); sync(); }
     },
     build(pid) {
-      const target = val('target', pid === 'legacy-1.0' ? 'Steve' : '@p') || (pid === 'legacy-1.0' ? 'Steve' : '@p'), count = Math.max(1, Math.floor(Number(val('count', '1')) || 1));
+      const noSel = V.noSelector(pid);
+      const target = noSel ? (val('target', 'Steve') || 'Steve') : (val('target', '@p') || '@p'), count = Math.max(1, Math.floor(Number(val('count', '1')) || 1));
       if (!V.atLeast(pid, 'legacy-1.7')) return `/give ${target} ${val('legacyItem', '264') || '264'} ${count}`;
       const item = val('item', 'minecraft:diamond_sword') || 'minecraft:diamond_sword';
       const modern = V.atLeast(pid, '1.20.5'), raw = val('raw', '');

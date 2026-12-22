@@ -513,7 +513,7 @@
 "* · 全部类别": "* · All Categories",
 "105 个正式版": "105 Java releases",
 "26.x 新纪元": "26.x New Era",
-"36 个版本分组": "36 version groups",
+"37 个版本分组": "37 version groups",
 "Boss 栏字段": "Boss Bar Fields",
 "JFR 性能记录": "JFR Profiling",
 "NBT 复合标签": "NBT Compound",

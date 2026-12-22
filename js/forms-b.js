@@ -271,7 +271,7 @@
             F.segment('action', '操作', [{ v: 'set', l: 'set · 设置' }, { v: 'add', l: 'add · 增加' }], 'set') +
             F.number('value', '刻数 / 增量', 1000, { min: 0, max: 24000 }), 2), { icon: 'clock' });
         }
-        return F.section('旧版时间', '1.3 – 1.12.2：/time set <day|night|数字> 或 /time add <刻>。', F.grid(
+        return F.section(V.before(pid, 'legacy-1.7') ? '旧版时间（1.3 – 1.6）' : '旧版时间（1.7 – 1.12）', (V.before(pid, 'legacy-1.7') ? '1.3 – 1.6 的 day = 0 刻、night = 12500 刻；' : '1.7 起 day = 1000 刻、night = 13000 刻；') + '/time set <day|night|数字> 或 /time add <刻>；1.8 起支持 /time query。', F.grid(
           F.segment('action', '操作', [{ v: 'set', l: 'set · 设置' }, { v: 'add', l: 'add · 增加' }], 'set') +
           F.select('marker', '时间', [{ v: 'day', l: 'day · 白天' }, { v: 'night', l: 'night · 夜晚' }, { v: 'number', l: '指定刻数（0–24000）' }], 'day'), 2) +
           F.number('value', '刻数 / 增量', 1000, { min: 0, max: 24000 }), { icon: 'clock' });
@@ -312,11 +312,19 @@
   MC.defCmd({
     id: 'weather', cat: 'world', icon: 'cloud', name: '天气', usage: '/weather <clear|rain|thunder> [持续时间]',
     desc: '切换世界的天气，可选设置持续时间（刻）。',
-    render() {
-      return F.section('天气', '', F.segment('wtype', '天气类型', [{ v: 'clear', l: 'clear · 晴天' }, { v: 'rain', l: 'rain · 下雨' }, { v: 'thunder', l: 'thunder · 雷暴' }], 'clear') +
-        F.text('duration', '持续时间（刻，可选）', '', { optional: true, mono: true, placeholder: '例如 6000（留空使用默认）', help: '填数字或带单位时间，如 6000、300s。' }), { icon: 'cloud' });
+    render(pid) {
+      const modern = V.atLeast(pid, '1.19.4');
+      return F.section('天气' + (modern ? '' : '（旧版：持续时间单位为秒）'), '', F.segment('wtype', '天气类型', [{ v: 'clear', l: 'clear · 晴天' }, { v: 'rain', l: 'rain · 下雨' }, { v: 'thunder', l: 'thunder · 雷暴' }], 'clear') +
+        F.text('duration', modern ? '持续时间（刻，可选）' : '持续时间（秒，可选）', '', { optional: true, mono: true, placeholder: modern ? '例如 6000 或 300s（留空使用默认）' : '例如 300（秒，留空使用默认）', help: modern ? '填数字或带单位时间，如 6000、300s。' : '1.19.4 之前 duration 为整数秒；填 0 会立即停止当前天气。' }), { icon: 'cloud' });
     },
-    build() { const d = val('duration', ''); return `/weather ${val('wtype', 'clear')}${d ? ' ' + d : ''}`; }
+    build(pid) {
+      const d = val('duration', '');
+      if (!V.atLeast(pid, '1.19.4') && d) {
+        const n = Math.max(0, Math.floor(Number(d.replace(/s$/i, '')) || 0));
+        return `/weather ${val('wtype', 'clear')} ${n}`;
+      }
+      return `/weather ${val('wtype', 'clear')}${d ? ' ' + d : ''}`;
+    }
   });
 
   // ══════════ /gamerule ══════════
@@ -326,7 +334,7 @@
     desc: '查看或修改世界规则。规则名称随版本变化：1.21.11 前为 camelCase，之后为 snake_case；列表按当前版本自动切换。',
     render(pid) {
       if (V.before(pid, '1.14')) {
-        return F.section('游戏规则（旧版）', '1.13 及更早版本请填写规则名与值。', F.grid(
+        return F.section('游戏规则（旧版）', '1.13 及更早版本请填写规则名与值；规则名称区分大小写（如 keepInventory、doFireTick）。1.4.2 – 1.7.10 只有 7 条规则（commandBlockOutput、doFireTick、doMobLoot、doMobSpawning、doTileDrops、keepInventory、mobGriefing），1.8 起逐步增加。', F.grid(
           F.text('ruleOld', '规则名', 'keepInventory', { mono: true }) +
           F.text('value', '值', 'false', { mono: true }), 2), { icon: 'sliders' });
       }
@@ -343,7 +351,10 @@
         { icon: 'sliders' });
     },
     build(pid) {
-      if (V.before(pid, '1.14')) return `/gamerule ${val('ruleOld', 'keepInventory') || 'keepInventory'} ${val('value', 'false') || 'false'}`;
+      if (V.before(pid, '1.14')) {
+        const name = val('ruleOld', 'keepInventory') || 'keepInventory', v = val('value', '') ;
+        return `/gamerule ${name}${v === '' ? '' : ' ' + v}`; // 1.8+ 可只写规则名查询
+      }
       return `/gamerule ${val('rule', '')} ${val('value', 'false') || 'false'}`;
     }
   });

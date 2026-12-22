@@ -13,18 +13,23 @@
     changes: ['指令正式登上 Java 版舞台：/give、/tp、/gamemode、/time、/xp、/help 等', '使用旧版选择器与数字物品 ID'],
     note: '怀旧版仅提供当时已有的核心指令；物品名称以旧版数字 ID / 旧语法为准。'
   });
-  def('legacy-1.3', '1.3.1 – 1.4.2', ['1.4.2','1.3.2','1.3.1'], {
+  def('legacy-1.3', '1.3.1 – 1.3.2', ['1.3.2','1.3.1'], {
     era: 'legacy', year: '2012', codename: '冒险更新', badge: '怀旧',
-    changes: ['新增 /defaultgamemode、/difficulty、/seed、/publish、/clear、/weather、/spawnpoint 等'],
-    note: '旧版语法：/give 使用数字 ID；没有命名空间与 SNBT。'
+    changes: ['新增 /defaultgamemode、/seed、/banlist、/debug、/me、/kill（无需参数）、/whitelist', '/gamemode <mode> [player]：模式改为数字 0/1/2', '服务端控制台 /tell 不可用（1.4.2 才恢复），/publish 不存在'],
+    note: '旧版语法：/give 使用数字 ID；没有命名空间与 SNBT；/gamemode 用数字模式 0/1/2；控制台指令的目标玩家只接受玩家名。'
+  });
+  def('legacy-1.4.2', '1.4.2', ['1.4.2'], {
+    era: 'legacy', year: '2012', codename: '骇人更新（预览）', badge: '怀旧',
+    changes: ['新增 /clear、/difficulty、/gamerule、/spawnpoint、/weather、/tell（/msg 的别名）'],
+    note: '旧版语法：/give 使用数字 ID；/time set day|night 可用（day=0、night=12500）；/xp 支持 L 等级记号；/gamemode 用数字模式 0/1/2；控制台指令的目标只接受玩家名。'
   });
   def('legacy-1.4', '1.4.4 – 1.4.7', ['1.4.7','1.4.6','1.4.5','1.4.4'], {
     era: 'legacy', year: '2012–2013', codename: '骇人更新', badge: '怀旧',
-    changes: ['新增 /enchant'], note: '附魔使用数字附魔 ID。'
+    changes: ['新增 /enchant'], note: '附魔使用数字附魔 ID；/gamemode 使用数字模式 0/1/2（1.4.2 起）。'
   });
   def('legacy-1.5', '1.5.1 – 1.5.2', ['1.5.2','1.5.1'], {
     era: 'legacy', year: '2013', codename: '红石更新', badge: '怀旧',
-    changes: ['新增 /effect、/scoreboard、/testforblock']
+    changes: ['新增 /effect、/scoreboard、/testfor']
   });
   def('legacy-1.6', '1.6.1 – 1.6.4', ['1.6.4','1.6.2','1.6.1'], {
     era: 'legacy', year: '2013', codename: '马匹更新', badge: '怀旧',
@@ -32,7 +37,7 @@
   });
   def('legacy-1.7', '1.7.2 – 1.7.10', ['1.7.10','1.7.9','1.7.8','1.7.7','1.7.6','1.7.5','1.7.4','1.7.3','1.7.2'], {
     era: 'legacy', year: '2013–2014', codename: '改变世界的更新', badge: '怀旧',
-    changes: ['新增 /summon、/setblock、/tellraw、/setworldspawn、/achievement']
+    changes: ['新增 /summon、/setblock、/tellraw、/setworldspawn、/testforblock、/achievement、/setidletimeout']
   });
   def('legacy-1.8', '1.8 – 1.8.9', ['1.8.9','1.8.8','1.8.7','1.8.6','1.8.5','1.8.4','1.8.3','1.8.2','1.8.1','1.8'], {
     era: 'legacy', year: '2014–2015', codename: '缤纷更新', badge: '怀旧',
@@ -155,8 +160,8 @@
     changes: ['新增 /swing', '/time 引入世界时钟：of / pause / resume / rate / query time', '版本号改为“年份.掉落.修复”格式，完全去混淆'], add: ['swing'], tone: 'violet'
   });
   def('26.2', '26.2', ['26.2'], {
-    era: '26', year: '2026', codename: 'Chaos Cubed', badge: '+unpublish',
-    changes: ['新增 /unpublish', '新增硫磺洞穴与弹性、摩擦、命名牌距离等属性'], add: ['unpublish'], tone: 'violet'
+    era: '26', year: '2026', codename: 'Chaos Cubed', badge: '属性更新',
+    changes: ['新增硫磺洞穴与弹性、摩擦、命名牌距离等属性', '26.2 服务端实测未新增顶层指令（/unpublish 不在服务端命令列表中）'], tone: 'violet'
   });
   def('26.3', '26.3', ['26.3'], {
     era: '26', year: '2026', codename: 'Wilderness Bound', badge: '+3 能力',
@@ -167,28 +172,48 @@
     changes: ['26.4.1（2026-12-17）为最新正式版', '新增冻尸、冰球、冰冻效果、冰晶、雪砖、方解石系列方块', '未新增顶层指令；数据以 26.4.1 服务端为准'], tone: 'violet'
   });
 
-  // 1.13 扁平化指令集（后续版本在此基础继承）
-  P.find(x => x.id === '1.13').commands = ['advancement','ban','ban-ip','banlist','blockdata','bossbar','clear','clone','data','datapack','debug','defaultgamemode','deop','difficulty','effect','enchant','execute','experience','fill','function','gamemode','gamerule','give','help','kick','list','locate','me','msg','op','pardon','pardon-ip','particle','playsound','publish','recipe','reload','replaceitem','save-all','save-off','save-on','say','scoreboard','seed','setblock','setidletimeout','setworldspawn','spawnpoint','spreadplayers','stop','stopsound','summon','tag','team','teleport','tell','tellraw','time','title','trigger','tp','weather','whitelist','worldborder','xp'];
-  P.find(x => x.id === '1.13').commands = P.find(x => x.id === '1.13').commands.filter(c => c !== 'blockdata');
-  P.find(x => x.id === '1.13.1').add = ['forceload'];
-
-  // 怀旧时代指令集（仅保留当时可用的子集，生成器会按旧语法输出）
-  // 实测校准：1.2.5 没有 kill / me / msg；testforblock 自 1.7 起、achievement 自 1.7 起、setidletimeout 自 1.7 起。
-  const L0 = ['ban','ban-ip','deop','gamemode','give','help','kick','list','op','pardon','pardon-ip','save-all','save-off','save-on','say','stop','tell','time','tp','whitelist','xp','toggledownfall'];
-  const L1 = L0.concat(['kill','me','msg','clear','defaultgamemode','difficulty','publish','seed','spawnpoint','weather']);
-  const L2 = L1.concat(['enchant','gamerule']);
-  const L3 = L2.concat(['effect','scoreboard']);
-  const L4 = L3.concat(['playsound','spreadplayers']);
-  const L5 = L4.concat(['achievement','testforblock','setblock','setworldspawn','summon','tellraw','setidletimeout']);
-  const L6 = L5.concat(['blockdata','entitydata','execute','particle','stats','testfor','testforblocks','title','fill','clone']);
-  const L7 = L6.slice();
-  const L8 = L7.concat(['locate']);
-  const L9 = L8.filter(c => c !== 'achievement').concat(['advancement','function','recipe','reload']);
+  // 怀旧时代指令集：全部取自对应版本官方服务端 `help` 列表逐条实测校准（1.2.5 / 1.3.1 / 1.4.2 / 1.4.4 / 1.5.1 / 1.6.1 / 1.7.2 / 1.8 / 1.9 / 1.11 / 1.12）
+  // 说明：1.2.5 及更早没有 whitelist / banlist / debug / me / kill / seed / defaultgamemode；tell 在 1.3.1 一度不可用（控制台报 Unknown command），1.4.2 回归。
+  const LEG_1_2_5 = ["ban", "ban-ip", "deop", "gamemode", "give", "help", "kick", "list", "op", "pardon", "pardon-ip", "save-all", "save-off", "save-on", "say", "stop", "tell", "time", "toggledownfall", "tp", "xp"];
+  const LEG_1_3_1 = ["ban", "ban-ip", "banlist", "debug", "defaultgamemode", "deop", "gamemode", "give", "help", "kick", "kill", "list", "me", "op", "pardon", "pardon-ip", "save-all", "save-off", "save-on", "say", "seed", "stop", "time", "toggledownfall", "tp", "whitelist", "xp"];
+  const LEG_1_4_2 = ["ban", "ban-ip", "banlist", "clear", "debug", "defaultgamemode", "deop", "difficulty", "gamemode", "gamerule", "give", "help", "kick", "kill", "list", "me", "op", "pardon", "pardon-ip", "save-all", "save-off", "save-on", "say", "seed", "spawnpoint", "stop", "tell", "time", "toggledownfall", "tp", "weather", "whitelist", "xp"];
+  const LEG_1_4_4 = ["ban", "ban-ip", "banlist", "clear", "debug", "defaultgamemode", "deop", "difficulty", "enchant", "gamemode", "gamerule", "give", "help", "kick", "kill", "list", "me", "op", "pardon", "pardon-ip", "save-all", "save-off", "save-on", "say", "seed", "spawnpoint", "stop", "tell", "time", "toggledownfall", "tp", "weather", "whitelist", "xp"];
+  const LEG_1_5_1 = ["ban", "ban-ip", "banlist", "clear", "debug", "defaultgamemode", "deop", "difficulty", "effect", "enchant", "gamemode", "gamerule", "give", "help", "kick", "kill", "list", "me", "op", "pardon", "pardon-ip", "save-all", "save-off", "save-on", "say", "scoreboard", "seed", "spawnpoint", "stop", "tell", "testfor", "time", "toggledownfall", "tp", "weather", "whitelist", "xp"];
+  const LEG_1_6_1 = ["ban", "ban-ip", "banlist", "clear", "debug", "defaultgamemode", "deop", "difficulty", "effect", "enchant", "gamemode", "gamerule", "give", "help", "kick", "kill", "list", "me", "op", "pardon", "pardon-ip", "playsound", "save-all", "save-off", "save-on", "say", "scoreboard", "seed", "spawnpoint", "spreadplayers", "stop", "tell", "testfor", "time", "toggledownfall", "tp", "weather", "whitelist", "xp"];
+  const LEG_1_7_2 = ["achievement", "ban", "ban-ip", "banlist", "clear", "debug", "defaultgamemode", "deop", "difficulty", "effect", "enchant", "gamemode", "gamerule", "give", "help", "kick", "kill", "list", "me", "op", "pardon", "pardon-ip", "playsound", "save-all", "save-off", "save-on", "say", "scoreboard", "seed", "setblock", "setidletimeout", "setworldspawn", "spawnpoint", "spreadplayers", "stop", "summon", "tell", "tellraw", "testfor", "testforblock", "time", "toggledownfall", "tp", "weather", "whitelist", "xp"];
+  const LEG_1_8 = ["achievement", "ban", "ban-ip", "banlist", "blockdata", "clear", "clone", "debug", "defaultgamemode", "deop", "difficulty", "effect", "enchant", "entitydata", "execute", "fill", "gamemode", "gamerule", "give", "help", "kick", "kill", "list", "me", "op", "pardon", "pardon-ip", "particle", "playsound", "replaceitem", "save-all", "save-off", "save-on", "say", "scoreboard", "seed", "setblock", "setidletimeout", "setworldspawn", "spawnpoint", "spreadplayers", "stats", "stop", "summon", "tell", "tellraw", "testfor", "testforblock", "testforblocks", "time", "title", "toggledownfall", "tp", "trigger", "weather", "whitelist", "worldborder", "xp"];
+  const LEG_1_9 = ["achievement", "ban", "ban-ip", "banlist", "blockdata", "clear", "clone", "debug", "defaultgamemode", "deop", "difficulty", "effect", "enchant", "entitydata", "execute", "fill", "gamemode", "gamerule", "give", "help", "kick", "kill", "list", "me", "op", "pardon", "pardon-ip", "particle", "playsound", "replaceitem", "save-all", "save-off", "save-on", "say", "scoreboard", "seed", "setblock", "setidletimeout", "setworldspawn", "spawnpoint", "spreadplayers", "stats", "stop", "summon", "tell", "tellraw", "testfor", "testforblock", "testforblocks", "time", "title", "toggledownfall", "tp", "trigger", "weather", "whitelist", "worldborder", "xp"];
+  const LEG_1_11 = ["achievement", "ban", "ban-ip", "banlist", "blockdata", "clear", "clone", "debug", "defaultgamemode", "deop", "difficulty", "effect", "enchant", "entitydata", "execute", "fill", "gamemode", "gamerule", "give", "help", "kick", "kill", "list", "locate", "me", "op", "pardon", "pardon-ip", "particle", "playsound", "replaceitem", "save-all", "save-off", "save-on", "say", "scoreboard", "seed", "setblock", "setidletimeout", "setworldspawn", "spawnpoint", "spreadplayers", "stats", "stop", "stopsound", "summon", "teleport", "tell", "tellraw", "testfor", "testforblock", "testforblocks", "time", "title", "toggledownfall", "tp", "trigger", "weather", "whitelist", "worldborder", "xp"];
+  const LEG_1_12 = ["advancement", "ban", "ban-ip", "banlist", "blockdata", "clear", "clone", "debug", "defaultgamemode", "deop", "difficulty", "effect", "enchant", "entitydata", "execute", "fill", "function", "gamemode", "gamerule", "give", "help", "kick", "kill", "list", "locate", "me", "op", "pardon", "pardon-ip", "particle", "playsound", "recipe", "reload", "replaceitem", "save-all", "save-off", "save-on", "say", "scoreboard", "seed", "setblock", "setidletimeout", "setworldspawn", "spawnpoint", "spreadplayers", "stats", "stop", "stopsound", "summon", "teleport", "tell", "tellraw", "testfor", "testforblock", "testforblocks", "time", "title", "toggledownfall", "tp", "trigger", "weather", "whitelist", "worldborder", "xp"];
   const legacySets = {
-    'legacy-1.0': L0, 'legacy-1.3': L1, 'legacy-1.4': L2, 'legacy-1.5': L3, 'legacy-1.6': L4,
-    'legacy-1.7': L5, 'legacy-1.8': L6, 'legacy-1.9': L7, 'legacy-1.11': L8, 'legacy-1.12': L9
+    'legacy-1.0': LEG_1_2_5,
+    'legacy-1.3': LEG_1_3_1,
+    'legacy-1.4.2': LEG_1_4_2,
+    'legacy-1.4': LEG_1_4_4,
+    'legacy-1.5': LEG_1_5_1,
+    'legacy-1.6': LEG_1_6_1,
+    'legacy-1.7': LEG_1_7_2,
+    'legacy-1.8': LEG_1_8,
+    'legacy-1.9': LEG_1_9,
+    'legacy-1.11': LEG_1_11,
+    'legacy-1.12': LEG_1_12
   };
   Object.keys(legacySets).forEach(id => { P.find(x => x.id === id).commands = legacySets[id]; });
+
+  // 1.13+ 指令集：同样按各版本服务端 `help` 实测校准（1.13 / 1.13.1 / 1.14 / 1.15 … 1.20）。
+  // 1.13 扁平化：新增 msg / experience / data / datapack / tag / team / bossbar；移除 blockdata / entitydata / stats / testfor / testforblock / testforblocks / toggledownfall。
+  P.find(x => x.id === '1.13').commands = ["advancement", "ban", "ban-ip", "banlist", "bossbar", "clear", "clone", "data", "datapack", "debug", "defaultgamemode", "deop", "difficulty", "effect", "enchant", "execute", "experience", "fill", "function", "gamemode", "gamerule", "give", "help", "kick", "kill", "list", "locate", "me", "msg", "op", "pardon", "pardon-ip", "particle", "playsound", "recipe", "reload", "replaceitem", "save-all", "save-off", "save-on", "say", "scoreboard", "seed", "setblock", "setidletimeout", "setworldspawn", "spawnpoint", "spreadplayers", "stop", "stopsound", "summon", "tag", "team", "teleport", "tell", "tellraw", "time", "title", "tp", "trigger", "w", "weather", "whitelist", "worldborder", "xp"];
+  P.find(x => x.id === '1.13.1').commands = ["advancement", "ban", "ban-ip", "banlist", "bossbar", "clear", "clone", "data", "datapack", "debug", "defaultgamemode", "deop", "difficulty", "effect", "enchant", "execute", "experience", "fill", "forceload", "function", "gamemode", "gamerule", "give", "help", "kick", "kill", "list", "locate", "me", "msg", "op", "pardon", "pardon-ip", "particle", "playsound", "recipe", "reload", "replaceitem", "save-all", "save-off", "save-on", "say", "scoreboard", "seed", "setblock", "setidletimeout", "setworldspawn", "spawnpoint", "spreadplayers", "stop", "stopsound", "summon", "tag", "team", "teleport", "tell", "tellraw", "time", "title", "tp", "trigger", "w", "weather", "whitelist", "worldborder", "xp"];
+  P.find(x => x.id === '1.14').commands = ["advancement", "ban", "ban-ip", "banlist", "bossbar", "clear", "clone", "data", "datapack", "debug", "defaultgamemode", "deop", "difficulty", "effect", "enchant", "execute", "experience", "fill", "forceload", "function", "gamemode", "gamerule", "give", "help", "kick", "kill", "list", "locate", "loot", "me", "msg", "op", "pardon", "pardon-ip", "particle", "playsound", "recipe", "reload", "replaceitem", "save-all", "save-off", "save-on", "say", "schedule", "scoreboard", "seed", "setblock", "setidletimeout", "setworldspawn", "spawnpoint", "spreadplayers", "stop", "stopsound", "summon", "tag", "team", "teammsg", "teleport", "tell", "tellraw", "time", "title", "tm", "tp", "trigger", "w", "weather", "whitelist", "worldborder", "xp"];
+  P.find(x => x.id === '1.15').commands = ["advancement", "ban", "ban-ip", "banlist", "bossbar", "clear", "clone", "data", "datapack", "debug", "defaultgamemode", "deop", "difficulty", "effect", "enchant", "execute", "experience", "fill", "forceload", "function", "gamemode", "gamerule", "give", "help", "kick", "kill", "list", "locate", "loot", "me", "msg", "op", "pardon", "pardon-ip", "particle", "playsound", "recipe", "reload", "replaceitem", "save-all", "save-off", "save-on", "say", "schedule", "scoreboard", "seed", "setblock", "setidletimeout", "setworldspawn", "spawnpoint", "spectate", "spreadplayers", "stop", "stopsound", "summon", "tag", "team", "teammsg", "teleport", "tell", "tellraw", "time", "title", "tm", "tp", "trigger", "w", "weather", "whitelist", "worldborder", "xp"];
+  P.find(x => x.id === '1.16').commands = ["advancement", "attribute", "ban", "ban-ip", "banlist", "bossbar", "clear", "clone", "data", "datapack", "debug", "defaultgamemode", "deop", "difficulty", "effect", "enchant", "execute", "experience", "fill", "forceload", "function", "gamemode", "gamerule", "give", "help", "kick", "kill", "list", "locate", "locatebiome", "loot", "me", "msg", "op", "pardon", "pardon-ip", "particle", "playsound", "recipe", "reload", "replaceitem", "save-all", "save-off", "save-on", "say", "schedule", "scoreboard", "seed", "setblock", "setidletimeout", "setworldspawn", "spawnpoint", "spectate", "spreadplayers", "stop", "stopsound", "summon", "tag", "team", "teammsg", "teleport", "tell", "tellraw", "time", "title", "tm", "tp", "trigger", "w", "weather", "whitelist", "worldborder", "xp"];
+  P.find(x => x.id === '1.17').commands = ["advancement", "attribute", "ban", "ban-ip", "banlist", "bossbar", "clear", "clone", "data", "datapack", "debug", "defaultgamemode", "deop", "difficulty", "effect", "enchant", "execute", "experience", "fill", "forceload", "function", "gamemode", "gamerule", "give", "help", "item", "kick", "kill", "list", "locate", "locatebiome", "loot", "me", "msg", "op", "pardon", "pardon-ip", "particle", "perf", "playsound", "recipe", "reload", "save-all", "save-off", "save-on", "say", "schedule", "scoreboard", "seed", "setblock", "setidletimeout", "setworldspawn", "spawnpoint", "spectate", "spreadplayers", "stop", "stopsound", "summon", "tag", "team", "teammsg", "teleport", "tell", "tellraw", "time", "title", "tm", "tp", "trigger", "w", "weather", "whitelist", "worldborder", "xp"];
+  P.find(x => x.id === '1.18').commands = ["advancement", "attribute", "ban", "ban-ip", "banlist", "bossbar", "clear", "clone", "data", "datapack", "debug", "defaultgamemode", "deop", "difficulty", "effect", "enchant", "execute", "experience", "fill", "forceload", "function", "gamemode", "gamerule", "give", "help", "item", "jfr", "kick", "kill", "list", "locate", "locatebiome", "loot", "me", "msg", "op", "pardon", "pardon-ip", "particle", "perf", "playsound", "recipe", "reload", "save-all", "save-off", "save-on", "say", "schedule", "scoreboard", "seed", "setblock", "setidletimeout", "setworldspawn", "spawnpoint", "spectate", "spreadplayers", "stop", "stopsound", "summon", "tag", "team", "teammsg", "teleport", "tell", "tellraw", "time", "title", "tm", "tp", "trigger", "w", "weather", "whitelist", "worldborder", "xp"];
+  P.find(x => x.id === '1.18.2').commands = ["advancement", "attribute", "ban", "ban-ip", "banlist", "bossbar", "clear", "clone", "data", "datapack", "debug", "defaultgamemode", "deop", "difficulty", "effect", "enchant", "execute", "experience", "fill", "forceload", "function", "gamemode", "gamerule", "give", "help", "item", "jfr", "kick", "kill", "list", "locate", "locatebiome", "loot", "me", "msg", "op", "pardon", "pardon-ip", "particle", "perf", "placefeature", "playsound", "recipe", "reload", "save-all", "save-off", "save-on", "say", "schedule", "scoreboard", "seed", "setblock", "setidletimeout", "setworldspawn", "spawnpoint", "spectate", "spreadplayers", "stop", "stopsound", "summon", "tag", "team", "teammsg", "teleport", "tell", "tellraw", "time", "title", "tm", "tp", "trigger", "w", "weather", "whitelist", "worldborder", "xp"];
+  P.find(x => x.id === '1.19').commands = ["advancement", "attribute", "ban", "ban-ip", "banlist", "bossbar", "clear", "clone", "data", "datapack", "debug", "defaultgamemode", "deop", "difficulty", "effect", "enchant", "execute", "experience", "fill", "forceload", "function", "gamemode", "gamerule", "give", "help", "item", "jfr", "kick", "kill", "list", "locate", "loot", "me", "msg", "op", "pardon", "pardon-ip", "particle", "perf", "place", "playsound", "recipe", "reload", "save-all", "save-off", "save-on", "say", "schedule", "scoreboard", "seed", "setblock", "setidletimeout", "setworldspawn", "spawnpoint", "spectate", "spreadplayers", "stop", "stopsound", "summon", "tag", "team", "teammsg", "teleport", "tell", "tellraw", "time", "title", "tm", "tp", "trigger", "w", "weather", "whitelist", "worldborder", "xp"];
+  P.find(x => x.id === '1.19.3').commands = ["advancement", "attribute", "ban", "ban-ip", "banlist", "bossbar", "clear", "clone", "data", "datapack", "debug", "defaultgamemode", "deop", "difficulty", "effect", "enchant", "execute", "experience", "fill", "fillbiome", "forceload", "function", "gamemode", "gamerule", "give", "help", "item", "jfr", "kick", "kill", "list", "locate", "loot", "me", "msg", "op", "pardon", "pardon-ip", "particle", "perf", "place", "playsound", "recipe", "reload", "save-all", "save-off", "save-on", "say", "schedule", "scoreboard", "seed", "setblock", "setidletimeout", "setworldspawn", "spawnpoint", "spectate", "spreadplayers", "stop", "stopsound", "summon", "tag", "team", "teammsg", "teleport", "tell", "tellraw", "time", "title", "tm", "tp", "trigger", "w", "weather", "whitelist", "worldborder", "xp"];
+  P.find(x => x.id === '1.19.4').commands = ["advancement", "attribute", "ban", "ban-ip", "banlist", "bossbar", "clear", "clone", "damage", "data", "datapack", "debug", "defaultgamemode", "deop", "difficulty", "effect", "enchant", "execute", "experience", "fill", "fillbiome", "forceload", "function", "gamemode", "gamerule", "give", "help", "item", "jfr", "kick", "kill", "list", "locate", "loot", "me", "msg", "op", "pardon", "pardon-ip", "particle", "perf", "place", "playsound", "recipe", "reload", "ride", "save-all", "save-off", "save-on", "say", "schedule", "scoreboard", "seed", "setblock", "setidletimeout", "setworldspawn", "spawnpoint", "spectate", "spreadplayers", "stop", "stopsound", "summon", "tag", "team", "teammsg", "teleport", "tell", "tellraw", "time", "title", "tm", "tp", "trigger", "w", "weather", "whitelist", "worldborder", "xp"];
+  P.find(x => x.id === '1.20').commands = ["advancement", "attribute", "ban", "ban-ip", "banlist", "bossbar", "clear", "clone", "damage", "data", "datapack", "debug", "defaultgamemode", "deop", "difficulty", "effect", "enchant", "execute", "experience", "fill", "fillbiome", "forceload", "function", "gamemode", "gamerule", "give", "help", "item", "jfr", "kick", "kill", "list", "locate", "loot", "me", "msg", "op", "pardon", "pardon-ip", "particle", "perf", "place", "playsound", "recipe", "reload", "return", "ride", "save-all", "save-off", "save-on", "say", "schedule", "scoreboard", "seed", "setblock", "setidletimeout", "setworldspawn", "spawnpoint", "spectate", "spreadplayers", "stop", "stopsound", "summon", "tag", "team", "teammsg", "teleport", "tell", "tellraw", "time", "title", "tm", "tp", "trigger", "w", "weather", "whitelist", "worldborder", "xp"];
 
   // 补全 1.19.3 之后通过 add 继承的指令集
   P.forEach((p, i) => {
@@ -213,7 +238,7 @@
     damage: '1.19.4', ride: '1.19.4', return: '1.20', random: '1.20.2', tick: '1.20.3',
     transfer: '1.20.5', rotate: '1.21.2', test: '1.21.5', dialog: '1.21.6', version: '1.21.6',
     waypoint: '1.21.6', fetchprofile: '1.21.9', stopwatch: '1.21.11', swing: '26.1',
-    unpublish: '26.2', compute: '26.3', posteffect: '26.3', kill: '1.15'
+    compute: '26.3', posteffect: '26.3'
   };
   const CMD_REMOVED = {
     locatebiome: '1.19', placefeature: '1.19', replaceitem: '1.17'
@@ -225,10 +250,11 @@
   function atLeast(pid, target) { const a = rankOf(pid), b = rankOf(target); return a != null && b != null && a >= b; }
   function before(pid, target) { const a = rankOf(pid), b = rankOf(target); return a != null && b != null && a < b; }
   function isLegacy(pid) { return pid.indexOf('legacy') === 0; }
+  // 1.4.2 及更早：控制台指令的目标玩家只接受玩家名（1.3.1 / 1.4.2 实测 /give @p 报 That player cannot be found；1.4.4 起支持 @ 选择器）
+  const noSelector = pid => pid === 'legacy-1.0' || pid === 'legacy-1.3' || pid === 'legacy-1.4.2';
 
   function available(pid, cmd) {
     const p = byId[pid]; if (!p) return false;
-    if (cmd === 'tell') return true;
     if (p.commands) return p.commands.indexOf(cmd) >= 0;
     // 1.19.3+ 使用继承后的 commands 列表；此处仅为保险
     return true;
@@ -239,7 +265,7 @@
 
   window.MC = window.MC || {};
   window.MC.versions = {
-    profiles: P, byId, releaseToProfile, atLeast, before, isLegacy, available, CMD_SINCE, CMD_REMOVED, ALIASES,
+    profiles: P, byId, releaseToProfile, atLeast, before, isLegacy, noSelector, available, CMD_SINCE, CMD_REMOVED, ALIASES,
     latest: '26.4.1',
     resolve(release) {
       if (byId[release]) return byId[release];
