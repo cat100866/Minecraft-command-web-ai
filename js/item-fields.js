@@ -200,6 +200,18 @@
     return Math.min(r[1], Math.max(r[0], n));
   }
 
+  // 把「物品堆栈」类字段的裸物品 ID 规范成 {id:...,count:1}；已是 compound/list 的原样返回
+  function normalizeStack(pid, v) {
+    const t = String(v == null ? '' : v).trim();
+    if (!t) return null;
+    if (t.startsWith('{') || t.startsWith('[')) return t;
+    // 去掉外层引号（'minecraft:egg' / "minecraft:egg"）
+    let id = t.replace(/^['"]+|['"]+$/g, '').trim();
+    if (!id) return null;
+    if (id.indexOf(':') < 0) id = 'minecraft:' + id;
+    return `{id:${C.snbt(pid, id)},count:1}`;
+  }
+
   // 生成 SNBT / 组件值
   function buildCompValue(pid, comp, root) {
     const cid = comp.id;
@@ -235,7 +247,12 @@
       if (f.type === 'int') { const n = clampField(f, v); return n === null ? null : String(Math.round(n)); }
       if (f.type === 'float') { const n = clampField(f, v); return n === null ? null : n + 'f'; }
       if (f.type === 'enum') return C.snbt(pid, v);
-      if (f.type === 'snbt') return v;
+      if (f.type === 'snbt') {
+        // use_remainder 的值是一个 ItemStack；裸写 minecraft:egg 会被服务端判为 Malformed
+        // （组件把裸 token 当成 id 去解析，得到 minecraft:minecraft）。这里自动包成 {id:...,count:1}。
+        if (cid === 'use_remainder') return normalizeStack(pid, v);
+        return v;
+      }
       return C.snbt(pid, v);
     }
     const parts = [];
