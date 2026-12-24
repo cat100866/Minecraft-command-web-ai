@@ -111,7 +111,7 @@
       const dyeField = name => `<div data-give-only="dye">${F.toggle('useDye', '为可染色物品上色', false, { help: '写入 dyed_color / display:{color:...}，仅皮革盔甲与可染色物品有效。' })}</div>` +
         `<div id="dye-wrap" class="hidden">${F.field('染色', `<input type="color" class="color-input" name="dyeColor" value="#ff5555">`)}</div>`;
       const model = V.atLeast(pid, '1.21.4') ? F.grid(
-        F.text('itemModel', 'item_model 模型 ID', '', { mono: true, placeholder: 'minecraft:diamond_sword（留空不改）', optional: true, help: '指定物品使用的模型资源路径，1.21.4+ 可用。' }) +
+        F.textWithPicker('itemModel', 'item_model 模型 ID', '', { kind: 'item', pickTitle: '选择物品', placeholder: 'minecraft:diamond_sword（留空不改）', optional: true, help: '指定物品使用的模型资源路径，1.21.4+ 可用；也可点右侧按钮从当前版本的物品中选择。' }) +
         F.text('cmdFloats', 'custom_model_data · floats', '', { mono: true, placeholder: '1, 2.5（逗号分隔）', optional: true, help: '1.21.4+ 起 custom_model_data 变为复合映射。' }) +
         F.text('cmdStrings', 'custom_model_data · strings', '', { mono: true, placeholder: 'blade, fire（逗号分隔）', optional: true }) +
         dyeField(), 2) :
@@ -128,9 +128,43 @@
         `<div data-give-only="potion">${F.picker('potion', 'potion', '药水内容（potion_contents）', '', { optional: true, help: '仅对药水、喷溅药水、滞留药水、药箭有效；留空不写入。' })}</div>` +
         F.textarea('raw', modern ? '自定义组件（高级，可选）' : '自定义 NBT（高级，可选）', '', { mono: true, rows: 2, placeholder: modern ? '[enchantments={sharpness:5},unbreakable={}]' : '{Enchantments:[{id:"sharpness",lvl:5}]}', optional: true, help: modern ? '填写后将完全覆盖上方生成的所有组件（含方括号）。' : '填写后将完全覆盖上方生成的 NBT（含花括号；1.13+ 放在物品名后，1.8–1.12 放在数量与数据值之后）。' }),
         { icon: 'chip' });
-      return target + F.section('选择物品', '搜索并选择要给予的物品与数量；下方附魔、染色、药水等选项随物品自动分组。', d + quality, { icon: 'box' }) + enchSection + attrSection + F.section('模型、外观与特殊数据', '模型替换、自定义模型数据、染色、药水与高级覆盖。', model + extra, { icon: 'wand' });
+      const itemfSection = F.section('物品专属属性', '按所选物品自动列出它可改的属性（食物恢复值、食用时间与动画、弩的装填、堆叠上限、容器内容等）；点字段右侧的 &gt; 可展开说明。',
+        `<div id="itf-box" class="entf-box"></div>`, { icon: 'layers' });
+      return target + F.section('选择物品', '搜索并选择要给予的物品与数量；下方附魔、染色、药水等选项随物品自动分组。', d + quality, { icon: 'box' }) + enchSection + attrSection + itemfSection + F.section('模型、外观与特殊数据', '模型替换、自定义模型数据、染色、药水与高级覆盖。', model + extra, { icon: 'wand' });
     },
     afterRender(rootEl) {
+      // 物品专属属性面板（先于 sync 定义，确保 sync 内可调用）
+      let refreshItf = () => {};
+      if (rootEl.querySelector('#itf-box')) {
+        MC.ItemFields.bind(rootEl);
+        const pidItf = (MC.App && MC.App.state && MC.App.state.pid) || '26.4.1';
+        refreshItf = () => {
+          const itemIn2 = rootEl.querySelector('[name="item"]');
+          const modeIn2 = rootEl.querySelector('input[name="idMode"]');
+          const numIn2 = rootEl.querySelector('[name="legacyItem"]');
+          const numMode2 = !modeIn2 || modeIn2.value === 'num';
+          let cur = 'minecraft:diamond_sword';
+          if (numMode2 && numIn2 && numIn2.value) {
+            cur = 'minecraft:' + ((MC.LEGACY_ID_TO_NAME || {})[String(numIn2.value).trim()] || 'diamond_sword');
+          } else if (itemIn2 && itemIn2.value) cur = itemIn2.value;
+          MC.ItemFields.refresh(rootEl, pidItf, cur);
+        };
+        rootEl.addEventListener('itf-change', e => {
+          // keepPanel：容器行增删后不重绘面板（避免已填内容丢失），只重算指令
+          if (e && e.detail && e.detail.keepPanel) {
+            try {
+              const pidK = (MC.App && MC.App.state && MC.App.state.pid) || '26.4.1';
+              const defK = MC.cmdMap.give;
+              const outK = defK && defK.build ? (defK.build(pidK) || '') : '';
+              if (MC.App) { MC.App.lastCmd = outK; MC.App.lastComplete = !!outK; }
+              const codeK = document.querySelector('#cmd-out');
+              if (codeK && !MC.App.editorDirty) codeK.value = outK;
+            } catch (err) { /* ignore */ }
+            return;
+          }
+          refreshItf();
+        });
+      }
       const add = rootEl.querySelector('[data-add-ench]');
       if (add) add.addEventListener('click', () => {
         const pid = (MC.App && MC.App.state && MC.App.state.pid) || '26.4.1';
@@ -179,7 +213,10 @@
           if (cur && !c.allowed.has(cur)) setRowEnch(row, c.firstEnch);
         });
         syncDye();
+        refreshItf();
       }
+      refreshItf();
+
       [itemIn, numIn, modeIn].forEach(el => {
         if (el) { el.addEventListener('change', sync); el.addEventListener('input', sync); }
       });
@@ -238,6 +275,9 @@
         if (checked('unbreakable')) n.push('Unbreakable:1b');
         const cmd = Number(val('cmdLegacy', '0')) || 0; if (cmd > 0) n.push(`CustomModelData:${Math.floor(cmd)}`);
         if (potion) n.push(`Potion:"${potion}"`);
+        // 物品专属旧版 NBT（食物恢复值 / 食用时间 / 弩装填 / 容器内容 等）
+        const legacyItem = MC.ItemFields.buildLegacyNbt(pid, compatName, MC.form.root());
+        if (legacyItem) n.push(legacyItem);
         return n.length ? `/give ${target} ${item}{${n.join(',')}} ${count}` : `/give ${target} ${item} ${count}`;
       }
 
@@ -261,6 +301,9 @@
       if (potion) comps.push(`potion_contents={potion:'${potion}'}`);
       const attrs = readAttrRows(MC.form.root());
       if (attrs.length && V.atLeast(pid, '1.21.2')) comps.push(`attribute_modifiers=[${attrs.map(a => `{type:'${C.attrId(a.id, pid)}',id:'test:give_${a.id.replace(/^minecraft:/, '')}',amount:${a.amount},operation:'${a.op}',slot:'${a.slot}'}`).join(',')}]`);
+      // 物品专属组件（食物属性 / 食用动画 / 弩装填 / 堆叠上限 / 容器内容 …）
+      const itemComps = MC.ItemFields.buildComponents(pid, compatName, MC.form.root());
+      itemComps.forEach(c => { if (!comps.some(x => x.split('=')[0] === c.split('=')[0])) comps.push(c); });
       return `/give ${target} ${item}${comps.length ? '[' + comps.join(',') + ']' : ''} ${count}`;
     }
   });
@@ -274,7 +317,7 @@
       return F.section('目标与物品', '', F.grid(F.text('target', '目标选择器', '@s') + F.picker('item', 'item', '物品', 'minecraft:diamond_sword'), 2) +
         F.grid(F.number('count', '数量', 1, { min: 1 }) + F.text('name', '自定义名称（可选）', '', { placeholder: '留空不改名', optional: true, format: true, hex: V.atLeast(pid, '1.16') }), 2), { icon: 'box' }) +
         F.section('模型设置', m214 ? '1.21.4+：item_model + custom_model_data 复合映射。' : (modern ? '1.20.5 – 1.21.3：custom_model_data 为整数。' : '1.13 – 1.20.4：写入 NBT CustomModelData。'),
-          m214 ? F.grid(F.text('itemModel', 'item_model 模型 ID', 'minecraft:diamond_sword', { mono: true, help: '模型资源路径，例如 minecraft:item/diamond_sword 或自定义命名空间。' }) +
+          m214 ? F.grid(F.textWithPicker('itemModel', 'item_model 模型 ID', 'minecraft:diamond_sword', { kind: 'item', pickTitle: '选择物品', help: '模型资源路径，例如 minecraft:item/diamond_sword 或自定义命名空间；也可点右侧按钮从当前版本的物品中选择。' }) +
             F.text('cmdFloats', 'custom_model_data · floats', '1', { mono: true, help: '逗号分隔的浮点数，作为模型选择参数。' }) +
             F.text('cmdStrings', 'custom_model_data · strings', '', { mono: true, optional: true, placeholder: 'blade, fire' }) +
             F.text('cmdFlags', 'custom_model_data · flags', '', { mono: true, optional: true, placeholder: 'true, false（一般留空）' }), 2) :

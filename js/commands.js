@@ -144,6 +144,14 @@
       }
       return out;
     },
+    // 文本框 + 选择按钮（可手填，也可从当前版本的可选项中挑选）
+    textWithPicker(name, label, value = '', opts = {}) {
+      const kind = opts.kind || 'item';
+      const btn = `<button type="button" class="inp-btn-pick" data-text-pick="${kind}" data-text-pick-name="${esc(name)}" title="${esc(opts.pickTitle || '选择')}">${MC.icon ? MC.icon('box', 15) : '▾'}</button>`;
+      const attrs = `name="${name}" value="${esc(value)}" placeholder="${esc(opts.placeholder || '')}" class="inp mono inp-with-btn" autocomplete="off" spellcheck="false"`;
+      const help = opts.help ? `<div class="field-help">${opts.help}</div>` : '';
+      return F.field(label, `<div class="inp-group">${btn}<input type="text" ${attrs}></div>`, opts);
+    },
     number(name, label, value = 0, opts = {}) {
       const attrs = `type="number" class="inp mono" name="${name}" value="${esc(value)}" ${opts.min !== undefined ? `min="${opts.min}"` : ''} ${opts.max !== undefined ? `max="${opts.max}"` : ''} ${opts.step !== undefined ? `step="${opts.step}"` : ''} inputmode="decimal"`;
       return F.field(label, `<input ${attrs}>`, opts);

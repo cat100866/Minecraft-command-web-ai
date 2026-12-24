@@ -758,3 +758,17 @@ body.picker-open, body.modal-open { overflow: hidden; }
 .entf-path { cursor: pointer; }
 .entf-path:hover { border-color: rgba(94, 194, 240, .45); background: rgba(94, 194, 240, .06); }
 .entf-path-id { font-family: var(--mono); font-size: 11.5px; color: var(--sky); word-break: break-all; }
+
+/* ── 物品专属字段 ── */
+.entf-cont { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.entf-cont-row { display: grid; grid-template-columns: 1fr 92px 30px; gap: 8px; align-items: end; }
+.entf-cont-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.entf-cont-cell > span { font-size: 11px; color: var(--dim); }
+.entf-comp-head { margin-bottom: 2px; }
+.entf-comp-head .entf-label { color: var(--sky); }
+.inp-group { display: flex; gap: 6px; align-items: stretch; }
+.inp-group .inp { flex: 1; min-width: 0; }
+.inp-btn-pick { flex: none; width: 36px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--panel-3); color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: color .12s, border-color .12s; }
+.inp-btn-pick:hover { color: var(--accent); border-color: var(--accent); }
+.entf-item.entf-no-label .entf-head { justify-content: flex-end; }
+.entf-item.entf-no-label .entf-head .mini-badge { margin-right: auto; }

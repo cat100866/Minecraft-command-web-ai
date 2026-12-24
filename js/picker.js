@@ -211,6 +211,21 @@
   }
   MC.syncPickerField = syncField;
   document.addEventListener('click', e => {
+    // 文本框旁的「选择」按钮：打开对应类别的选择器并回填
+    const tbtn = e.target.closest('[data-text-pick]');
+    if (tbtn) {
+      e.preventDefault();
+      const kind = tbtn.dataset.textPick;
+      const name = tbtn.dataset.textPickName;
+      const input = tbtn.parentElement && tbtn.parentElement.querySelector('input[name="' + name + '"]');
+      open(kind, { value: input ? input.value : '', optional: true, onPick(raw) {
+        if (!input) return;
+        input.value = raw || '';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      } });
+      return;
+    }
     const btn = e.target.closest('[data-picker-open]'); if (!btn) return;
     e.preventDefault();
     const field = btn.closest('.picker-field'); if (!field) return;

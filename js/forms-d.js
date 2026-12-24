@@ -45,7 +45,9 @@
     desc: '读取、合并、修改或删除方块实体、实体与命令存储中的 NBT 数据。',
     render(pid) {
       const ops = [{ v: 'set', l: 'set · 设为' }, { v: 'merge', l: 'merge · 合并' }, { v: 'append', l: 'append · 追加到列表' }, { v: 'prepend', l: 'prepend · 插入列表头部' }, { v: 'insert', l: 'insert · 插入到指定下标' }];
-      if (V.atLeast(pid, '26.3')) ops.push({ v: 'compute', l: 'compute · 计算值（26.3+）' });
+      // compute 是 26.3+ 才有的来源方式，不作为「修改方式」
+      const srcOps = [{ v: 'value', l: 'value · 直接 SNBT 值' }, { v: 'from', l: 'from · 从其他目标复制' }, { v: 'string', l: 'string · 截取字符串' }];
+      if (V.atLeast(pid, '26.3')) srcOps.push({ v: 'compute', l: 'compute · 计算值（26.3+）' });
       return F.section('操作对象', '', F.segment('act', '操作', [{ v: 'get', l: 'get · 读取' }, { v: 'merge', l: 'merge · 合并' }, { v: 'modify', l: 'modify · 修改' }, { v: 'remove', l: 'remove · 删除' }], 'get') +
         F.grid(F.segment('dtype', '数据类型', [{ v: 'block', l: 'block · 方块实体' }, { v: 'entity', l: 'entity · 实体' }, { v: 'storage', l: 'storage · 命令存储' }], 'entity') +
           F.text('target', '目标', '@s', { mono: true, help: 'block 填坐标（~ ~ ~）；entity 填选择器（@s / @e[type=chest_minecart,limit=1]）；storage 填命名空间 ID（如 test:data）。' }), 2) +
@@ -54,15 +56,41 @@
         F.section('实体专属路径（可选）', '选择实体类型后，可从该实体的专属 NBT 字段中挑一个填入路径；点字段右侧的 &gt; 查看用途说明。',
           F.picker('entity', 'entType', '实体类型（用于路径补全）', 'minecraft:zombie', { optional: true, badge: MC.pickerRows('entity').length + ' 种实体' }) +
           `<div id="entpath-box" class="entf-box"></div>`, { icon: 'layers' }) +
-        F.section('写入与修改', '根据操作填写对应字段：merge 填 NBT；modify 选择修改方式与来源；其余留空即可。',
+        F.section('写入与修改', '根据操作填写对应字段：merge 填 NBT；modify 先选修改方式，再选值来源（value / from / string），两者是「操作 + 来源」的层级关系，可组合使用。',
           F.textarea('nbt', 'NBT 复合标签（merge）', V.atLeast(pid, '1.21.5') ? "{CustomName:{text:'宝箱'}}" : '{CustomName:\'{"text":"宝箱"}\'}', { mono: true, rows: 2, placeholder: '{foo:1,bar:"text"}', help: V.atLeast(pid, '1.21.5') ? '1.21.5+ 的文本组件为结构化 SNBT，不再写 JSON 字符串。' : '1.21.4 及更早的 CustomName 为 JSON 文本组件字符串。' }) +
           F.grid(F.select('mop', 'modify 方式', ops, 'set') +
             F.number('index', 'insert 下标', 0, { min: 0, step: 1, help: '仅 insert 方式使用。' }), 2) +
-          F.grid(F.select('source', 'modify 值来源', [{ v: 'value', l: 'value · 直接 SNBT 值' }, { v: 'from_block', l: 'from block · 方块 NBT' }, { v: 'from_entity', l: 'from entity · 实体 NBT' }, { v: 'from_storage', l: 'from storage · 命令存储' }], 'value') +
-            F.text('value', 'value 值 / 来源目标', '5', { mono: true, help: 'value 方式填 SNBT（如 5、"text"、{a:1}）；from_* 方式填坐标、选择器或存储 ID。' }), 2) +
-          F.text('srcPath', '来源路径（from_*）', 'Pos', { mono: true, optional: true }), { icon: 'wand' });
+          F.grid(F.select('source', 'modify 值来源', srcOps, 'value', { help: 'value = 直接给一个 SNBT 值；from = 从另一个目标复制；string = 从另一个目标截取一段字符串。' }) +
+            F.text('value', '值（value 方式）', '5', { mono: true, help: '仅 value 方式使用：填 SNBT，如 5、"text"、{a:1}。' }), 2) +
+          F.grid(F.select('srcKind', 'from 来源类型', [{ v: 'block', l: 'block · 方块' }, { v: 'entity', l: 'entity · 实体' }, { v: 'storage', l: 'storage · 命令存储' }], 'entity') +
+            F.text('srcTarget', 'from 目标', '@s', { mono: true, help: 'block 填坐标（~ ~ ~）；entity 填实体选择器（@s / @e[...]）；storage 填存储 ID（test:data）。' }), 2) +
+          F.grid(F.text('srcPath', '来源路径（from / string）', 'Pos', { mono: true, optional: true, help: 'from 方式可留空（取整个来源）；string 方式必填。' }) +
+            F.text('srcStart', 'string 起始位置', '0', { mono: true, optional: true, help: '仅 string 方式使用。' }) +
+            F.text('srcEnd', 'string 结束位置', '3', { mono: true, optional: true, help: '仅 string 方式使用。' }), 3), { icon: 'wand' });
     },
     afterRender(rootEl) {
+      // 按操作类型 / 值来源切换字段显隐：只留当前会用到的输入
+      const q = n => rootEl.querySelector('[name="' + n + '"]');
+      const fieldOf = n => { const e = q(n); return e ? e.closest('.field') : null; };
+      const toggle = (name, show) => { const f = fieldOf(name); if (f) f.classList.toggle('hidden', !show); };
+      const sync = () => {
+        const act = q('act') ? q('act').value : 'get';
+        const isMod = act === 'modify';
+        const src = q('source') ? q('source').value : 'value';
+        // 操作专属字段
+        toggle('scale', act === 'get');
+        toggle('nbt', act === 'merge');
+        toggle('mop', isMod); toggle('index', isMod && (q('mop') && q('mop').value === 'insert'));
+        toggle('source', isMod);
+        toggle('value', isMod && src === 'value');
+        toggle('srcKind', isMod && (src === 'from' || src === 'string'));
+        toggle('srcTarget', isMod && (src === 'from' || src === 'string'));
+        toggle('srcPath', isMod && (src === 'from' || src === 'string'));
+        toggle('srcStart', isMod && src === 'string');
+        toggle('srcEnd', isMod && src === 'string');
+      };
+      ['act', 'mop', 'source'].forEach(n => { const e = q(n); if (e) { e.addEventListener('change', sync); e.addEventListener('input', sync); } });
+      sync();
       if (!rootEl.querySelector('#entpath-box')) return;
       MC.EntFields.bind(rootEl);
       const pid = MC.App.state.pid;
@@ -81,10 +109,23 @@
       if (act === 'remove') return `/data remove ${dtype} ${target}${path ? ' ' + path : ''}`;
       const mop = val('mop', 'set'), src = val('source', 'value');
       let tail;
-      if (src === 'from_block') tail = `from block ${val('value', '~ ~ ~') || '~ ~ ~'} ${val('srcPath', '') || '.'}`;
-      else if (src === 'from_entity') tail = `from entity ${val('value', '@s') || '@s'} ${val('srcPath', '') || '.'}`;
-      else if (src === 'from_storage') tail = `from storage ${val('value', 'test:data') || 'test:data'} ${val('srcPath', '') || '.'}`;
-      else tail = `value ${val('value', '5') || '5'}`;
+      if (src === 'value') {
+        tail = `value ${val('value', '5') || '5'}`;
+      } else if (src === 'from') {
+        const kind = val('srcKind', 'entity');
+        const tgt = val('srcTarget', '@s') || '@s';
+        const sp = val('srcPath', '');
+        // from 的来源路径可省略（取整个来源）
+        tail = `from ${kind} ${tgt}` + (sp ? ` ${sp}` : '');
+      } else if (src === 'string') {
+        const kind = val('srcKind', 'entity');
+        const tgt = val('srcTarget', '@s') || '@s';
+        const sp = val('srcPath', '') || '';
+        const st = val('srcStart', '0'), en = val('srcEnd', '3');
+        tail = `string ${kind} ${tgt} ${sp}` + (st !== '' ? ` ${st}` : '') + (en !== '' ? ` ${en}` : '');
+      } else {
+        tail = `compute default integer ${val('value', '5') || '5'}`;
+      }
       const mid = mop === 'insert' ? `insert ${Math.max(0, int(val('index', '0'), 0))}` : mop;
       return `/data modify ${dtype} ${target}${path ? ' ' + path : ''} ${mid} ${tail}`;
     }
@@ -263,13 +304,13 @@
     render(pid) {
       const legacy = V.before(pid, '1.15');
       return F.section('计划任务', '', (legacy ? '' : F.segment('act', '操作', [{ v: 'function', l: 'function · 安排函数' }, { v: 'clear', l: 'clear · 取消函数' }], 'function')) +
-        F.text('func', '函数 ID', 'namespace:my_tick', { mono: true, placeholder: '例如 test:countdown（需存在于数据包中）' }) +
+        F.text('func', '函数 ID', 'test:countdown', { mono: true, placeholder: '例如 test:countdown（需存在于数据包中）' }) +
         F.grid(F.text('time', '延迟时间', '5s', { mono: true, help: '示例：5s、100t、1d（1d = 24000 刻）。' }) +
           (legacy ? '' : F.segment('mode', '重复安排时', [{ v: 'replace', l: 'replace · 替换' }, { v: 'append', l: 'append · 追加' }], 'replace')), 2) +
         (legacy ? F.note('1.14 的 /schedule 只支持 <code>/schedule function &lt;函数&gt; &lt;时间&gt;</code>，1.15 起才加入 append / replace 与 clear。', 'info') : ''), { icon: 'calendar' });
     },
     build(pid) {
-      const a = val('act', 'function'), f = val('func', 'namespace:my_tick') || 'namespace:my_tick';
+      const a = val('act', 'function'), f = val('func', 'test:countdown') || 'test:countdown';
       if (V.before(pid, '1.15')) return `/schedule function ${f} ${val('time', '5s') || '5s'}`;
       if (a === 'clear') return `/schedule clear ${f}`;
       return `/schedule function ${f} ${val('time', '5s') || '5s'} ${val('mode', 'replace')}`;
@@ -281,13 +322,13 @@
     id: 'function', cat: 'data', icon: 'code', name: '运行函数', usage: '/function <函数> [参数]', desc: '运行数据包中的函数文件，可传入参数（1.20.2+）或从方块、实体、命令存储读取参数。',
     render(pid) {
       const hasArgs = V.atLeast(pid, '1.20.2');
-      return F.section('函数', '', F.text('func', '函数 ID', 'namespace:test', { mono: true, placeholder: '例如 test:hello（对应 data/test/function/hello.mcfunction）' }) +
+      return F.section('函数', '', F.text('func', '函数 ID', 'test:hello', { mono: true, placeholder: '例如 test:hello（对应 data/test/function/hello.mcfunction）' }) +
         (hasArgs ? F.select('argMode', '参数传递', [{ v: 'none', l: '不传参数' }, { v: 'compound', l: '直接 NBT 复合标签' }, { v: 'block', l: 'with block · 方块 NBT' }, { v: 'entity', l: 'with entity · 实体 NBT' }, { v: 'storage', l: 'with storage · 命令存储' }], 'none') +
           F.textarea('args', 'NBT 复合标签（compound）', '{name:"Steve",count:3}', { mono: true, rows: 2 }) +
           F.grid(F.text('src', '来源方块坐标 / 实体选择器 / 存储 ID', '~ ~ ~', { mono: true }) + F.text('path', '来源 NBT 路径', 'args', { mono: true }), 2) : F.note('1.20.2 起 /function 才支持参数传递；旧版本仅生成无参调用。', 'info')), { icon: 'code' });
     },
     build(pid) {
-      const f = val('func', 'namespace:test') || 'namespace:test';
+      const f = val('func', 'test:hello') || 'test:hello';
       if (!V.atLeast(pid, '1.20.2')) return `/function ${f}`;
       const m = val('argMode', 'none');
       if (m === 'compound') return `/function ${f} ${wrap(val('args', '{}'), '{', '}')}`;
