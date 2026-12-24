@@ -91,9 +91,9 @@
       const d = F.picker('item', 'item', '选择物品', 'minecraft:diamond_sword', { badge: '中 / 英搜索', help: `支持中文名、English Name 与物品 ID 搜索；当前版本可用 ${itemCount.toLocaleString()} 件物品（已按版本过滤）。` });
       const quality = F.grid(
         F.number('count', '数量', 1, { min: 1, max: 6400, step: 1, help: modern ? '超出堆叠上限时指令会报错；可使用 /give 的分次给予。' : '1–64 为常规堆叠。' }) +
-        F.text('name', '自定义名称', '', { placeholder: '例如：Excalibur（留空则不改名）', help: '自动转换为 JSON 文本组件。' }),
+        F.text('name', '自定义名称', '', { placeholder: '例如：Excalibur（留空则不改名）', format: true, hex: V.atLeast(pid, '1.16'), help: '支持上方原版格式工具（颜色 / 粗体 / 斜体 / 下划线 / 中划线 / 乱码）；自动转换为文本组件。' }),
         2) +
-        F.textarea('lore', '物品描述（Lore）', '', { rows: 2, placeholder: '每行一条描述，例如：\n传说中被选中的剑\n攻击力 +5', help: '每行文字生成一条 Lore，直接每行写一条即可。' });
+        F.textarea('lore', '物品描述（Lore）', '', { rows: 2, placeholder: '每行一条描述，例如：\n传说中被选中的剑\n攻击力 +5', format: true, hex: V.atLeast(pid, '1.16'), help: '每行文字生成一条 Lore；支持上方原版格式工具。' });
       const defEnchList = MC.pickerRows('enchant').map(r => r[0]);
       const swordEnch = (MC.ITEM_ENCHS && MC.ITEM_ENCHS['diamond_sword']) || [];
       const defEnch = (defEnchList.includes('sharpness') && swordEnch.includes('sharpness')) ? 'sharpness' :
@@ -248,7 +248,7 @@
     render(pid) {
       const modern = V.atLeast(pid, '1.20.5'), m214 = V.atLeast(pid, '1.21.4');
       return F.section('目标与物品', '', F.grid(F.text('target', '目标选择器', '@s') + F.picker('item', 'item', '物品', 'minecraft:diamond_sword'), 2) +
-        F.grid(F.number('count', '数量', 1, { min: 1 }) + F.text('name', '自定义名称（可选）', '', { placeholder: '留空不改名', optional: true }), 2), { icon: 'box' }) +
+        F.grid(F.number('count', '数量', 1, { min: 1 }) + F.text('name', '自定义名称（可选）', '', { placeholder: '留空不改名', optional: true, format: true, hex: V.atLeast(pid, '1.16') }), 2), { icon: 'box' }) +
         F.section('模型设置', m214 ? '1.21.4+：item_model + custom_model_data 复合映射。' : (modern ? '1.20.5 – 1.21.3：custom_model_data 为整数。' : '1.13 – 1.20.4：写入 NBT CustomModelData。'),
           m214 ? F.grid(F.text('itemModel', 'item_model 模型 ID', 'minecraft:diamond_sword', { mono: true, help: '模型资源路径，例如 minecraft:item/diamond_sword 或自定义命名空间。' }) +
             F.text('cmdFloats', 'custom_model_data · floats', '1', { mono: true, help: '逗号分隔的浮点数，作为模型选择参数。' }) +
@@ -293,9 +293,9 @@
       return F.section('书本信息', '标题、作者与数量。', F.grid(
         F.text('target', '目标选择器', V.selfSel(pid)) + F.text('title', '书名', '指令书') +
         F.text('author', '作者', 'Steve') + F.number('count', '数量', 1, { min: 1, max: 64 }), 2) +
-        (V.atLeast(pid, '1.20.5') ? F.text('customName', '物品自定义名称（可选）', '', { optional: true, placeholder: '留空则显示原版“成书”' }) : ''), { icon: 'book' }) +
-        F.section('书页内容', '用单独一行 --- 分页，每页自动转换为对应版本的文本组件。', F.textarea('pages', '书页文字（单独一行 --- 分页）',
-          '欢迎翻开这本指令书。\n点击下方按钮即可领取新手礼包。\n---\n第二页：\n可以继续写说明文字，或为其他页码添加按钮。', { rows: 7, help: '换行直接回车；≤1.21.4 写 JSON 文本组件（JSON 字符串），1.21.5+ 写结构化 SNBT 组件。' }), { icon: 'book' }) +
+        (V.atLeast(pid, '1.20.5') ? F.text('customName', '物品自定义名称（可选）', '', { optional: true, placeholder: '留空则显示原版“成书”', format: true, hex: V.atLeast(pid, '1.16') }) : ''), { icon: 'book' }) +
+        F.section('书页内容', '用单独一行 --- 分页，每页自动转换为对应版本的文本组件；可使用上方原版格式工具添加颜色与样式。', F.textarea('pages', '书页文字（单独一行 --- 分页）',
+          '欢迎翻开这本指令书。\n点击下方按钮即可领取新手礼包。\n---\n第二页：\n可以继续写说明文字，或为其他页码添加按钮。', { rows: 7, format: true, hex: V.atLeast(pid, '1.16'), help: '换行直接回车；≤1.21.4 写 JSON 文本组件（JSON 字符串），1.21.5+ 写结构化 SNBT 组件。' }), { icon: 'book' }) +
         F.section('点击运行指令（指令书）', '为某一页绑定指令：填写按钮文字会在页面末尾追加一个可点击按钮；按钮文字留空则整页文字都可点击。点击时以点击者身份执行指令（需要 OP 权限，单人世界需开启作弊）。',
           rows + F.note('点击事件随版本自动切换：1.21.5+ 为 <code>click_event:{action:"run_command",command:"…"}</code>，1.20.5–1.21.4 及更早为 <code>clickEvent</code>。指令无需写前导 <code>/</code>。', 'info'), { icon: 'chat' });
     },
@@ -348,7 +348,7 @@
     desc: '生成带文字的告示牌，并可让玩家点击某一行时执行指令。支持 1.20+ 的 front_text、1.21.5+ 的 click_event，以及 26.3+ 的 sign_text_front / waxed 专用组件。',
     render(pid) {
       const colors = [{ v: '', l: '默认颜色' }, { v: 'white', l: '白色' }, { v: 'gold', l: '金色' }, { v: 'yellow', l: '黄色' }, { v: 'aqua', l: '青色' }, { v: 'red', l: '红色' }, { v: 'green', l: '绿色' }, { v: 'light_purple', l: '粉紫色' }, { v: 'gray', l: '灰色' }];
-      const lines = [1, 2, 3, 4].map(i => F.text('line' + i, `第 ${i} 行`, ['欢迎来到服务器', '点击这里', '领取新手礼包！', ''][i - 1] || '', { placeholder: i === 4 ? '可留空' : '' })).join('');
+      const lines = [1, 2, 3, 4].map(i => F.text('line' + i, `第 ${i} 行`, ['欢迎来到服务器', '点击这里', '领取新手礼包！', ''][i - 1] || '', { placeholder: i === 4 ? '可留空' : '', format: V.atLeast(pid, 'legacy-1.8'), hex: V.atLeast(pid, '1.16') })).join('');
       const line = F.grid(lines, 2);
       return F.section('放置方式', '', F.grid(
         F.segment('mode', '输出方式', [{ v: 'setblock', l: '放置到世界 /setblock' }, { v: 'give', l: '给予告示牌物品 /give' }], 'setblock') +

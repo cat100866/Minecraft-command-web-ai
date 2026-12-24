@@ -37,7 +37,7 @@
       const leg = V.isLegacy(pid);
       const basic = F.grid(F.picker('entity', 'entity', '选择实体', 'minecraft:zombie', { badge: MC.pickerRows('entity').length + ' 种实体', help: '仅列出该版本已有的实体，含生物、投掷物、展示实体、掉落物、船与矿车等。' }) +
         F.coords('pos', '生成坐标', ['~', '~', '~']), 2) +
-        F.grid(F.text('name', '自定义名称', '', { placeholder: '例如：守卫队长（留空不命名）' }) +
+        F.grid(F.text('name', '自定义名称', '', { placeholder: '例如：守卫队长（留空不命名）', format: true, hex: V.atLeast(pid, '1.16') }) +
           F.text('tags', '计分板标签（Tags）', '', { mono: true, placeholder: 'boss, quest_1（英文逗号分隔）' }), 2) +
         F.grid(F.number('health', '最大生命值（可选）', '', { min: 1, max: 100000, placeholder: '留空不改', help: '设置后会同时写入 attributes 与当前生命值 Health。' }) +
           F.text('extra', '生物 NBT（高级）', '', { mono: true, placeholder: 'powered:1b,NoGravity:1b', help: '直接追加在 { } 内的 SNBT 字段；末尾无需逗号。' }), 2) +

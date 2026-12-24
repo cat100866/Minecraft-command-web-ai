@@ -396,8 +396,8 @@
         <div id="form-fields" class="form-fields"></div>
         <div class="preview" id="preview">
           <div class="pv-main">
-            <div class="pv-label"><span>${icon('terminal', 15)} 生成的指令</span><span class="pv-state" id="pv-state"></span></div>
-            <div class="pv-code"><code id="cmd-out" spellcheck="false"></code></div>
+            <div class="pv-label"><span>${icon('terminal', 15)} 生成的指令</span><span class="pv-state" id="pv-state"></span><span class="pv-sync" id="pv-sync"></span></div>
+            <div class="pv-code"><textarea id="cmd-out" class="pv-input mono" spellcheck="false" rows="2" aria-label="生成的指令（可直接修改并同步到表单）"></textarea></div>
             <div class="pv-meta"><span id="pv-chars">0 字符</span><span id="pv-hint"></span></div>
           </div>
           <div class="pv-actions"><button type="button" class="btn primary" id="btn-copy">${icon('copy', 16)}<span>复制指令</span></button><button type="button" class="btn ghost small pv-expand" id="pv-expand" aria-expanded="false">展开</button><button type="button" class="btn ghost small hidden" id="btn-validate">${icon('shield', 15)}<span>验证</span></button><div class="pv-valid" id="pv-valid"></div></div>
@@ -425,9 +425,10 @@
     form.addEventListener('click', onFormClick);
     form.addEventListener('input', onFormInput);
     form.addEventListener('change', onFormChange);
-    // 预览按钮
+    // 预览按钮与双向编辑
     $('#btn-copy').addEventListener('click', onCopy);
     $('#btn-validate').addEventListener('click', onValidate);
+    $('#cmd-out').addEventListener('input', onEditorInput);
     $('#pv-expand').addEventListener('click', () => { const pv = $('#preview'); const on = pv.classList.toggle('expanded'); const b = $('#pv-expand'); b.textContent = on ? '收起' : '展开'; b.setAttribute('aria-expanded', on ? 'true' : 'false'); });
     // 默认命令
     const list = commandsFor(pid);
@@ -493,10 +494,13 @@
     try { html = def.render ? (def.render(pid) || '') : `<div class="notice notice-warn">该指令尚未提供表单。</div>`; } catch (e) { console.error('render error', cmdId, e); html = `<div class="notice notice-warn">表单渲染出错：${esc(e.message || e)}</div>`; }
     form.innerHTML = html;
     MC.bindPickers(form);
+    if (MC.FormatBar && MC.FormatBar.bind) MC.FormatBar.bind(form);
     try { if (def.afterRender) def.afterRender(form); } catch (e) { console.error('afterRender error', cmdId, e); }
     // 需要重新绑定的表单（部分表单在 afterRender 内自行渲染）
     if (def.id === 'sign' || def.id === 'book' || def.id === 'execute' || def.id === 'give') { try { if (def.afterRender) { /* already called */ } } catch (e) { /* ignore */ } }
     $('#pv-valid').textContent = ''; $('#pv-valid').className = 'pv-valid';
+    App.editorDirty = false;
+    setEditorNotice('', '');
     updateValidateBtn();
     rebuild();
     if (!silent) { const ws = $('#preview'); if (ws && window.innerWidth < 980) { /* 保持位置 */ } }
@@ -530,11 +534,49 @@
     if (e.target.closest('[data-del-row]')) { const row = e.target.closest('.dyn-row'); if (row) { row.remove(); scheduleRebuild(); } return; }
   }
   function onFormInput(e) {
+    // 双向回写期间的程序性输入不清除编辑态
+    if (App.editorDirty && !App._applyingEditor) { App.editorDirty = false; setEditorNotice('', ''); const pv = $('#preview'); if (pv) pv.classList.remove('edited'); }
     // 忽略向导内部自行触发的重建（它自己会调用 rebuild），但重复调用也无害
     scheduleRebuild();
   }
-  function onFormChange(e) { scheduleRebuild(); }
+  function onFormChange(e) { onFormInput(e); }
   App.rebuild = rebuild;
+
+  // ── 指令栏双向编辑 ──────────────────────────────────────────────────────
+  let editorTimer = 0;
+  function setEditorNotice(msg, tone) {
+    const el = $('#pv-sync'); if (!el) return;
+    el.textContent = msg || '';
+    el.className = 'pv-sync' + (tone ? ' ' + tone : '');
+  }
+  function onEditorInput() {
+    const code = $('#cmd-out'); if (!code) return;
+    App.editorDirty = true;
+    const pv = $('#preview'); if (pv) pv.classList.add('edited');
+    $('#pv-chars').textContent = code.value.length + ' 字符';
+    setEditorNotice('正在同步到表单…', '');
+    clearTimeout(editorTimer);
+    editorTimer = setTimeout(applyEditor, 280);
+  }
+  function applyEditor() {
+    const code = $('#cmd-out'); if (!code || !App.editorDirty) return;
+    const text = code.value.replace(/\s+$/, '');
+    App._applyingEditor = true;
+    let res;
+    try { res = MC.Reverse.apply(text, { pid: App.state.pid, cmdId: App.state.cmd, prevCmd: App.lastCmd }); }
+    catch (e) { res = { ok: false, reason: '解析失败：' + (e.message || e) }; }
+    App._applyingEditor = false;
+    if (res.ok) {
+      App.editorDirty = false;
+      const pv = $('#preview'); if (pv) pv.classList.remove('edited');
+      if (code.value !== App.lastCmd) code.value = App.lastCmd;
+      $('#pv-chars').textContent = code.value.length + ' 字符';
+      setEditorNotice('已同步到表单', 'ok');
+    } else {
+      App.editorDirty = true;
+      setEditorNotice('修改可能无法执行：' + (res.reason || '未找到对应表单项'), 'warn');
+    }
+  }
 
   function rebuild() {
     const pid = App.state.pid; const def = MC.cmdMap[App.state.cmd]; if (!def) return;
@@ -543,23 +585,24 @@
     if (def.wizard) { try { incomplete = !MC.Wiz.isComplete(); } catch (e) { incomplete = true; } if (incomplete && out && out.indexOf(' ') < 0) incomplete = true; }
     App.lastCmd = out; App.lastComplete = !incomplete && !!out;
     const code = $('#cmd-out'); if (!code) return;
-    code.textContent = out || '（填写上方表单后自动生成）';
+    if (!App.editorDirty) code.value = out || '（填写上方表单后自动生成）';
     const pv = $('#preview'); pv.classList.toggle('incomplete', incomplete);
     const st = $('#pv-state'); st.textContent = incomplete ? '待完成' : (out ? '就绪' : '空'); st.className = 'pv-state ' + (incomplete ? 'wait' : (out ? 'ok' : ''));
-    $('#pv-chars').textContent = out ? out.length + ' 字符' : '0 字符';
+    $('#pv-chars').textContent = (App.editorDirty ? code.value : out) ? (App.editorDirty ? code.value : out).length + ' 字符' : '0 字符';
     const hint = $('#pv-hint');
     if (incomplete) hint.textContent = '向导尚未选完：继续在上方选择子指令或填写参数';
     else if (def.pseudo) hint.textContent = '这是可直接粘贴到聊天栏或指令方块的片段';
-    else hint.textContent = '已按 ' + App.state.release + ' 的语法生成，点击右侧复制';
-    const btn = $('#btn-copy'); btn.disabled = !out || incomplete;
+    else hint.textContent = '可直接修改下方指令并同步到上方表单；已按 ' + App.state.release + ' 的语法生成';
+    const btn = $('#btn-copy'); btn.disabled = (!out && !App.editorDirty) || incomplete;
     $('#pv-valid').textContent = ''; $('#pv-valid').className = 'pv-valid';
   }
   async function onCopy() {
-    if (!App.lastCmd || App.lastComplete === false) return;
-    const ok = await copyText(App.lastCmd);
+    const cmd = App.editorDirty ? String($('#cmd-out').value || '').trim() : App.lastCmd;
+    if (!cmd || App.lastComplete === false) return;
+    const ok = await copyText(cmd);
     const btn = $('#btn-copy');
     if (ok) { btn.classList.add('copied'); const sp = btn.querySelector('span'); sp.textContent = '已复制 ✓'; setTimeout(() => { btn.classList.remove('copied'); sp.textContent = '复制指令'; }, 1500); toast('已复制到剪贴板'); }
-    else { toast('自动复制失败，请长按 / 选中下方指令手动复制'); const code = $('#cmd-out'); try { const r = document.createRange(); r.selectNodeContents(code); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } catch (e) { /* ignore */ } }
+    else { toast('自动复制失败，请长按 / 选中下方指令手动复制'); const code = $('#cmd-out'); try { code.focus(); code.select(); } catch (e) { /* ignore */ } }
   }
   function updateValidateBtn() {
     const v = App.config.validate || {}; const btn = $('#btn-validate'); if (!btn) return;
