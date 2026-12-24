@@ -153,7 +153,9 @@
       return F.field(label, `<div class="inp-group">${btn}<input type="text" ${attrs}></div>`, opts);
     },
     number(name, label, value = 0, opts = {}) {
-      const attrs = `type="number" class="inp mono" name="${name}" value="${esc(value)}" ${opts.min !== undefined ? `min="${opts.min}"` : ''} ${opts.max !== undefined ? `max="${opts.max}"` : ''} ${opts.step !== undefined ? `step="${opts.step}"` : ''} inputmode="decimal"`;
+      // 统一数值输入限制：min / max / step，并在输入时自动截断到合法范围，避免写出服务端拒绝的数值
+      const integer = opts.step === undefined || opts.step === 1 || Number(opts.step) % 1 === 0;
+      const attrs = `type="number" class="inp mono" name="${name}" value="${esc(value)}" ${opts.min !== undefined ? `min="${opts.min}"` : ''} ${opts.max !== undefined ? `max="${opts.max}"` : ''} ${opts.step !== undefined ? `step="${opts.step}"` : ''} inputmode="decimal" ${integer ? 'data-int="1"' : ''} ${opts.min !== undefined ? `data-min="${opts.min}"` : ''} ${opts.max !== undefined ? `data-max="${opts.max}"` : ''}`;
       return F.field(label, `<input ${attrs}>`, opts);
     },
     toggle(name, label, on = false, opts = {}) {

@@ -29,8 +29,8 @@
       return F.section(leg ? '效果操作（旧版语法：/effect <目标> <效果> [秒] [等级] [隐藏粒子]）' : '效果操作', '', F.grid(F.segment('act', '操作', acts, 'give') +
         F.text('target', V.noSelector(pid) ? '目标玩家名（1.3.1 不支持选择器）' : '目标选择器', V.noSelector(pid) ? 'Steve' : V.selfSel(pid)), 2) +
         F.picker('effect', 'effect', '状态效果', 'minecraft:speed', { badge: MC.pickerRows('effect').length + ' 种效果', optional: true, help: leg ? '1.5 – 1.12 使用数字效果 ID 自动换算；仅列出该版本已有的效果。' : '仅列出该版本已有的状态效果。' }) +
-        F.grid(F.text('duration', '持续时间（秒）', '30', { mono: true, help: inf ? '填数字（秒），或填 infinite 表示永久。' : '填数字（秒）；1000000 约等于 13 小时。' }) +
-          F.number('amp', '等级（amplifier）', 0, { min: 0, max: 255, help: '0 = I 级，1 = II 级，以此类推。' }), 2) +
+        F.grid((inf ? F.select('durationMode', '持续时间方式', [{ v: 'num', l: '数字秒（1–1000000）' }, { v: 'infinite', l: 'infinite · 永久' }], 'num') + F.number('durationNum', '持续时间（秒）', 30, { min: 1, max: 1000000, step: 1 }) : F.number('durationNum', '持续时间（秒）', 30, { min: 1, max: 1000000, step: 1, help: '1–1000000 秒；1000000 约等于 13 小时。' })) +
+          F.number('amp', '等级（amplifier）', 0, { min: 0, max: 255, help: '0 = I 级，1 = II 级，以此类推（0–255）。' }), 2) +
         (V.before(pid, 'legacy-1.8') ? '' : F.segment('hide', '粒子显示', [{ v: 'false', l: '显示粒子' }, { v: 'true', l: '隐藏粒子' }], 'false')), { icon: 'potion' });
     },
     build(pid) {
@@ -43,13 +43,17 @@
       let e = eff || 'minecraft:speed';
       if (leg) { const k = e.replace(/^minecraft:/, ''); e = String(EFFECT_OLD[k] !== undefined ? EFFECT_OLD[k] : k); }
       if (act === 'clear') return leg ? `/effect ${t} clear` : `/effect clear ${t}${eff ? ' ' + e : ''}`;
-      let dur = val('duration', '30') || '30';
-      const amp = Math.max(0, int(val('amp', '0'), 0)), hide = val('hide', 'false') === 'true';
+      let dur = (val('durationMode', 'num') === 'infinite') ? 'infinite' : String(Math.max(1, Math.min(1000000, Math.round(Number(val('durationNum', '30')) || 30))));
+      const ampRaw = int(val('amp', '0'), 0);
+      const amp = Math.max(0, Math.min(255, ampRaw)), hide = val('hide', 'false') === 'true';
+      // 服务端限制：整数时长 1–1000000；amp 0–255（实测 1.21.5）
+      const clampDur = d => String(Math.max(1, Math.min(1000000, Math.round(Number(d)))));
       if (leg) {
         if (dur === 'infinite') dur = '1000000';
+        else dur = clampDur(dur);
         return `/effect ${t} ${e} ${dur} ${amp}${hide ? ' true' : ''}`;
       }
-      if (dur !== 'infinite') dur = String(Math.max(1, Math.round(float(dur, 30))));
+      if (dur !== 'infinite') dur = clampDur(dur);
       return `/effect give ${t} ${e} ${dur} ${amp}${hide ? ' true' : ''}`;
     }
   });
@@ -100,8 +104,8 @@
         F.picker('attribute', 'attribute', '属性', 'minecraft:max_health', { badge: MC.pickerRows('attribute').length + ' 种属性', help: V.before(pid, '1.21.2') ? '该版本会自动把属性映射为 minecraft:generic.<名称>。' : '' }), 2) +
         F.select('action', '操作', acts, 'get', { help: '1.21+ 的属性修饰符使用命名空间 ID；1.16 – 1.20.6 使用 UUID + 名称。' }), { icon: 'chart' }) +
         F.section('操作参数', '只需要填写当前操作会用到的字段，其余会被自动忽略。', F.grid(
-          F.number('value', '数值（set / modifier add）', 40, { step: 0.1, help: 'base set 的目标值，或修饰符的 amount。' }) +
-          F.number('scale', '倍率（get / modifier value get）', 1, { step: 0.1, help: '只影响显示结果，不改变实际值；为 1 时省略。' }), 2) +
+          F.number('value', '数值（set / modifier add）', 40, { min: -2147483648, max: 2147483647, step: 0.1, help: 'base set 的目标值，或修饰符的 amount。' }) +
+          F.number('scale', '倍率（get / modifier value get）', 1, { min: 0, max: 2147483647, step: 0.1, help: '只影响显示结果，不改变实际值；为 1 时省略。' }), 2) +
           F.grid(F.text('modId', mod ? '修饰符 ID（namespace:path）' : '修饰符 UUID（旧版）', mod ? 'test:bonus' : '00000000-0000-0000-0000-000000000001', { mono: true }) +
             F.text('modName', '修饰符名称（仅 1.16 – 1.20.6 需要）', 'test_bonus', { mono: true }), 2) +
           F.select('op', '修饰符运算', mod ? [{ v: 'add_value', l: 'add_value · 加算' }, { v: 'add_multiplied_base', l: 'add_multiplied_base · 基值乘算' }, { v: 'add_multiplied_total', l: 'add_multiplied_total · 总乘算' }] :
@@ -158,7 +162,7 @@
     return F.section(leg ? (old ? '经验（1.0 – 1.2.5：/xp <玩家名> <经验球数>）' : (lv ? '经验（1.4.2 – 1.12.2：/xp <数量>[L] <玩家>）' : '经验（1.3.1 – 1.3.2：/xp <经验球数> [玩家]）')) : '经验操作', '', F.grid(F.segment('act', '操作', leg ? [{ v: 'add', l: '给予 / 扣除' }] : [{ v: 'add', l: 'add · 增加/扣除' }, { v: 'set', l: 'set · 设为' }, { v: 'query', l: 'query · 查询' }], 'add') +
       F.text('target', noSel ? '目标玩家名（1.3.1 及更早不支持选择器）' : '目标选择器', noSel ? 'Steve' : V.selfSel(pid), noSel ? { placeholder: '在线玩家名' } : {}), 2) +
       (leg ? (lv ? F.segment('unit', '单位', [{ v: 'points', l: '经验点' }, { v: 'levels', l: 'L · 等级' }], 'points') : '') : F.segment('unit', '单位', [{ v: 'points', l: 'points · 经验点' }, { v: 'levels', l: 'levels · 等级' }], 'levels')) +
-      F.number('amount', '数值', 10, { step: 1, help: leg ? '正数增加经验，负数扣除。' : 'add 可为负数；set 为目标的最终数值。' }), { icon: 'star' });
+      F.number('amount', '数值', 10, { min: -2147483648, max: 2147483647, step: 1, help: leg ? '正数增加经验，负数扣除。' : 'add 可为负数；set 为目标的最终数值。' }), { icon: 'star' });
   }
   function xpBuild(pid, cmd) {
     const noSel = V.noSelector(pid);
@@ -323,7 +327,7 @@
       // 1.16（20w21a）才加入 under <maxHeight>，且必须放在 <respectTeams> 之前
       const under = V.atLeast(pid, '1.16');
       return F.section('散布设置', '', F.coords2('center', '中心坐标 X Z', ['0', '0']) +
-        F.grid(F.number('spread', '实体间最小间距', 5, { min: 0, step: 0.5 }) + F.number('range', '最大范围半径', 20, { min: 1, step: 1 }), 2) +
+        F.grid(F.number('spread', '实体间最小间距', 5, { min: 0, max: 2147483647, step: 0.5 }) + F.number('range', '最大范围半径', 20, { min: 1, max: 2147483647, step: 1 }), 2) +
         (under ? F.number('under', '最高 Y 坐标（under，可选）', '', { min: -64, max: 320, placeholder: '留空不限制', help: '1.16 20w21a 起可用，位于 <respectTeams> 之前。' }) : '') +
         F.grid(F.segment('teams', '同队一起传送', [{ v: 'false', l: 'false · 各自分散' }, { v: 'true', l: 'true · 同队同处' }], 'false') + F.text('targets', '目标实体', '@a', { mono: true }), 2), { icon: 'scatter' });
     },

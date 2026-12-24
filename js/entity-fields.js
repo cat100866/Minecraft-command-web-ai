@@ -10,6 +10,19 @@
   function labelOf(f) { return isEn() ? (f.en || f.label) : f.label; }
   function noteOf(f) { return isEn() ? (f.noteEn || f.note) : f.note; }
 
+  // 字段范围：数据自带 range
+  function rangeOf(f) {
+    if (f && Array.isArray(f.range) && f.range.length === 2 && isFinite(f.range[0]) && isFinite(f.range[1])) return f.range;
+    return null;
+  }
+  function clampField(f, v) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return null;
+    const r = rangeOf(f);
+    if (!r) return n;
+    return Math.min(r[1], Math.max(r[0], n));
+  }
+
   function entKey(id) {
     return String(id || '').replace(/^minecraft:/, '').toLowerCase();
   }
@@ -45,9 +58,11 @@
       const os = enumOptions(f).map(o => `<option value="${esc(o.v)}">${esc(o.l)}</option>`).join('');
       ctrl = `<div class="select-wrap"><select class="inp" name="${name}" id="${id}"><option value="">默认</option>${os}</select></div>`;
     } else if (f.type === 'int') {
-      ctrl = `<input type="number" class="inp mono" name="${name}" id="${id}" step="1" inputmode="numeric">`;
+      const r = rangeOf(f);
+      ctrl = `<input type="number" class="inp mono" name="${name}" id="${id}" step="1" inputmode="numeric" data-int="1"${r ? ` min="${r[0]}" max="${r[1]}"` : ''}>`;
     } else if (f.type === 'float') {
-      ctrl = `<input type="number" class="inp mono" name="${name}" id="${id}" step="0.01" inputmode="decimal">`;
+      const r = rangeOf(f);
+      ctrl = `<input type="number" class="inp mono" name="${name}" id="${id}" step="0.01" inputmode="decimal"${r ? ` min="${r[0]}" max="${r[1]}"` : ''}>`;
     } else if (f.type === 'item') {
       ctrl = `<input type="text" class="inp mono" name="${name}" id="${id}" placeholder="minecraft:stone" autocomplete="off">`;
     } else if (f.type === 'block') {
@@ -121,12 +136,12 @@
       const v = String(el.value == null ? '' : el.value).trim();
       if (!v) return;
       if (f.type === 'int') {
-        const n = Number(v);
-        if (!Number.isFinite(n)) return;
+        const n = clampField(f, v);
+        if (n === null) return;
         out.push(`${f.k}:${Math.round(n)}`);
       } else if (f.type === 'float') {
-        const n = Number(v);
-        if (!Number.isFinite(n)) return;
+        const n = clampField(f, v);
+        if (n === null) return;
         out.push(`${f.k}:${n}f`);
       } else if (f.type === 'enum') {
         out.push(`${f.k}:${C.snbt(pid, v)}`);

@@ -277,7 +277,7 @@
     },
     build(pid) {
       const dftSlot = V.before(pid, '1.13') ? 'slot.container.0' : 'weapon.mainhand';
-      return `/replaceitem ${val('rtype', 'entity')} ${val('target', V.selfSel(pid))} ${val('slot', dftSlot)} ${val('item', 'minecraft:diamond_sword')} ${Math.max(1, Math.floor(Number(val('count', '1')) || 1))}`;
+      return `/replaceitem ${val('rtype', 'entity')} ${val('target', V.selfSel(pid))} ${val('slot', dftSlot)} ${val('item', 'minecraft:diamond_sword')} ${Math.max(1, Math.min(64, Math.floor(Number(val('count', '1')) || 1)))}`;
     }
   });
 
@@ -325,12 +325,12 @@
       const clocked = V.atLeast(pid, '26.1'), clock = clocked ? val('clock', '') : '';
       const pre = clock ? `/time of ${clock}` : '/time';
       if (action === 'set') {
-        const v = val('setMode', 'marker') === 'marker' ? val('marker', 'day') : String(Math.max(0, Math.floor(Number(val('value', '1000')) || 0)));
+        const v = val('setMode', 'marker') === 'marker' ? val('marker', 'day') : String(Math.max(0, Math.min(24000, Math.floor(Number(val('value', '1000')) || 0))));
         return `${pre} set ${v}`;
       }
       if (action === 'add') return `${pre} add ${Math.max(0, Math.floor(Number(val('value', '1000')) || 0))}`;
       if (action === 'query') return `${pre} query ${val('queryType', clocked ? 'gametime' : 'daytime')}`;
-      if (action === 'rate') return `${pre} rate ${Number(val('rate', '1')) || 1}`;
+      if (action === 'rate') return `${pre} rate ${Math.min(1000, Math.max(0.00001, Number(val('rate', '1')) || 1))}`;
       return `${pre} ${action}`;
     }
   });

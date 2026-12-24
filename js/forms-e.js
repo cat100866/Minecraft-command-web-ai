@@ -18,7 +18,7 @@
       return F.section('标题设置', hint, F.text('target', '目标玩家', '@a', { mono: true }) +
         F.segment('act', '显示位置 / 操作', acts, 'title') +
         F.text('text', '显示文本', '欢迎来到我的世界', { placeholder: '选中文字后点调色盘给片段着色，或先选颜色再输入；1.21.5+ 用 SNBT，此前用 JSON', format: true, hex: V.atLeast(pid, '1.16') }) +
-        F.grid(F.number('fadeIn', '淡入（刻）', 10, { min: 0 }) + F.number('stay', '停留（刻）', 70, { min: 0 }) + F.number('fadeOut', '淡出（刻）', 20, { min: 0 }), 3), { icon: 'monitor' });
+        F.grid(F.number('fadeIn', '淡入（刻）', 10, { min: 0, max: 2147483647 }) + F.number('stay', '停留（刻）', 70, { min: 0, max: 2147483647 }) + F.number('fadeOut', '淡出（刻）', 20, { min: 0, max: 2147483647 }), 3), { icon: 'monitor' });
     },
     build(pid) {
       const t = val('target', '@a') || '@a', act = val('act', 'title');
@@ -54,7 +54,7 @@
         F.text('extra', '粒子附加参数（可选）', '', { mono: true, optional: true, placeholder: '例如 {block_state:"minecraft:stone"}，仅 block / item 等带参数粒子需要', help: '会紧跟在粒子 ID 后面。' }) +
         F.coords('pos', '生成坐标', ['~', '~1', '~']) +
         F.grid(F.text('dx', '扩散 X', '0.2', { mono: true }) + F.text('dy', '扩散 Y', '0.2', { mono: true }) + F.text('dz', '扩散 Z', '0.2', { mono: true }), 3) +
-        F.grid(F.number('speed', '速度', 0.05, { step: 0.01, min: 0 }) + F.number('count', '数量', 20, { min: 0, max: 100000 }) + F.segment('mode', '渲染模式', [{ v: 'normal', l: 'normal · 64 格内' }, { v: 'force', l: 'force · 全距离' }], 'normal'), 3), { icon: 'sparkles' });
+        F.grid(F.number('speed', '速度', 0.05, { min: 0, max: 1000, step: 0.01 }) + F.number('count', '数量', 20, { min: 0, max: 100000 }) + F.segment('mode', '渲染模式', [{ v: 'normal', l: 'normal · 64 格内' }, { v: 'force', l: 'force · 全距离' }], 'normal'), 3), { icon: 'sparkles' });
     },
     build(pid) {
       let p = val('particle', 'minecraft:flame') || 'minecraft:flame'; if (V.isLegacy(pid)) p = p.replace(/^minecraft:/, '');
@@ -145,7 +145,7 @@
     render() {
       return F.section('秒表', '', F.segment('act', '操作', [{ v: 'create', l: 'create · 创建' }, { v: 'query', l: 'query · 查询' }, { v: 'restart', l: 'restart · 重新计时' }, { v: 'remove', l: 'remove · 删除' }], 'create') +
         F.grid(F.text('id', '秒表 ID', 'test:timer', { mono: true, help: '命名空间 ID，例如 test:timer。' }) +
-          F.number('scale', '查询倍率（query）', 1, { step: 0.1 }), 2), { icon: 'timer' });
+          F.number('scale', '查询倍率（query）', 1, { min: 0, max: 2147483647, step: 0.1 }), 2), { icon: 'timer' });
     },
     build() { const a = val('act', 'create'), id = val('id', 'test:timer') || 'test:timer', sc = float(val('scale', '1'), 1); return a === 'query' ? `/stopwatch query ${id}${sc !== 1 ? ' ' + sc : ''}` : `/stopwatch ${a} ${id}`; }
   });
@@ -177,7 +177,7 @@
     render(pid) {
       return F.section('基础选择', '', F.grid(
         F.segment('base', '选择器变量', [{ v: '@e', l: '@e 所有实体' }, { v: '@a', l: '@a 所有玩家' }, { v: '@p', l: '@p 最近玩家' }, { v: '@r', l: '@r 随机玩家' }, { v: '@s', l: '@s 执行者' }], '@e') +
-        F.text('limit', '数量上限 limit（可选）', '', { mono: true, optional: true, placeholder: '例如 1（留空不限制）' }), 2) +
+        F.number('limit', '数量上限 limit（可选）', '', { min: 1, max: 2147483647, step: 1, placeholder: '留空不限制', optional: true, help: '选择器最多选中多少个实体；留空表示不限制。' }), 2) +
         F.select('sort', '排序方式 sort', [{ v: '', l: '默认排序' }, { v: 'nearest', l: 'nearest · 最近' }, { v: 'furthest', l: 'furthest · 最远' }, { v: 'random', l: 'random · 随机' }, { v: 'arbitrary', l: 'arbitrary · 任意（最快）' }], '') +
         F.chips('快速模板', [{ l: '最近的僵尸', v: '@e[type=minecraft:zombie,limit=1,sort=nearest]' }, { l: '10 格内玩家', v: '@a[distance=..10]' }, { l: '带 boss 标签', v: '@e[tag=boss,limit=1]' }, { l: '随机一只动物', v: '@e[type=!player,limit=1,sort=random]' }], 'manual', { paste: true }) +
         F.textarea('manual', '直接编辑选择器（可选）', '', { mono: true, rows: 2, optional: true, placeholder: '@e[type=minecraft:zombie,limit=1,sort=nearest]', help: '点击上方快速模板会覆盖此处；此处有内容时优先使用，留空则由下方筛选条件自动拼装。' }), { icon: 'target' }) +
@@ -209,7 +209,7 @@
       const ox = val('origin.x', ''), oy = val('origin.y', ''), oz = val('origin.z', ''); if (ox && oy && oz) parts.push(`x=${ox},y=${oy},z=${oz}`);
       const dx = val('dx', ''), dy = val('dy', ''), dz = val('dz', '');
       if (dx !== '') parts.push(`dx=${dx}`); if (dy !== '') parts.push(`dy=${dy}`); if (dz !== '') parts.push(`dz=${dz}`);
-      const limit = val('limit', ''); if (limit) parts.push(`limit=${Math.max(1, int(limit, 1))}`);
+      const limit = val('limit', ''); if (limit !== '') parts.push(`limit=${Math.max(1, Math.min(2147483647, int(limit, 1)))}`);
       const sort = val('sort', ''); if (sort) parts.push(`sort=${sort}`);
       const nbt = val('nbt', ''); if (nbt) parts.push(`nbt=${wrapBrace(nbt)}`);
       return `${base}${parts.length ? '[' + parts.join(',') + ']' : ''}`;

@@ -52,21 +52,21 @@
         F.grid(F.segment('dtype', '数据类型', [{ v: 'block', l: 'block · 方块实体' }, { v: 'entity', l: 'entity · 实体' }, { v: 'storage', l: 'storage · 命令存储' }], 'entity') +
           F.text('target', '目标', '@s', { mono: true, help: 'block 填坐标（~ ~ ~）；entity 填选择器（@s / @e[type=chest_minecart,limit=1]）；storage 填命名空间 ID（如 test:data）。' }), 2) +
         F.grid(F.text('path', 'NBT 路径', 'Pos', { mono: true, placeholder: '例如 Pos、Inventory[0].Count、foo.bar', help: 'modify / remove 必填；get 可留空读取全部。' }) +
-          F.number('scale', '数值倍率（get，可选）', 1, { step: 0.1, help: '仅当路径结果为数字时有效；为 1 时省略。' }), 2), { icon: 'chip' }) +
+          F.number('scale', '数值倍率（get，可选）', 1, { min: 0, max: 2147483647, step: 0.1, help: '仅当路径结果为数字时有效；为 1 时省略。' }), 2), { icon: 'chip' }) +
         F.section('实体专属路径（可选）', '选择实体类型后，可从该实体的专属 NBT 字段中挑一个填入路径；点字段右侧的 &gt; 查看用途说明。',
           F.picker('entity', 'entType', '实体类型（用于路径补全）', 'minecraft:zombie', { optional: true, badge: MC.pickerRows('entity').length + ' 种实体' }) +
           `<div id="entpath-box" class="entf-box"></div>`, { icon: 'layers' }) +
         F.section('写入与修改', '根据操作填写对应字段：merge 填 NBT；modify 先选修改方式，再选值来源（value / from / string），两者是「操作 + 来源」的层级关系，可组合使用。',
           F.textarea('nbt', 'NBT 复合标签（merge）', V.atLeast(pid, '1.21.5') ? "{CustomName:{text:'宝箱'}}" : '{CustomName:\'{"text":"宝箱"}\'}', { mono: true, rows: 2, placeholder: '{foo:1,bar:"text"}', help: V.atLeast(pid, '1.21.5') ? '1.21.5+ 的文本组件为结构化 SNBT，不再写 JSON 字符串。' : '1.21.4 及更早的 CustomName 为 JSON 文本组件字符串。' }) +
           F.grid(F.select('mop', 'modify 方式', ops, 'set') +
-            F.number('index', 'insert 下标', 0, { min: 0, step: 1, help: '仅 insert 方式使用。' }), 2) +
+            F.number('index', 'insert 下标', 0, { min: 0, max: 2147483647, step: 1, help: '仅 insert 方式使用。' }), 2) +
           F.grid(F.select('source', 'modify 值来源', srcOps, 'value', { help: 'value = 直接给一个 SNBT 值；from = 从另一个目标复制；string = 从另一个目标截取一段字符串。' }) +
             F.text('value', '值（value 方式）', '5', { mono: true, help: '仅 value 方式使用：填 SNBT，如 5、"text"、{a:1}。' }), 2) +
           F.grid(F.select('srcKind', 'from 来源类型', [{ v: 'block', l: 'block · 方块' }, { v: 'entity', l: 'entity · 实体' }, { v: 'storage', l: 'storage · 命令存储' }], 'entity') +
             F.text('srcTarget', 'from 目标', '@s', { mono: true, help: 'block 填坐标（~ ~ ~）；entity 填实体选择器（@s / @e[...]）；storage 填存储 ID（test:data）。' }), 2) +
           F.grid(F.text('srcPath', '来源路径（from / string）', 'Pos', { mono: true, optional: true, help: 'from 方式可留空（取整个来源）；string 方式必填。' }) +
-            F.text('srcStart', 'string 起始位置', '0', { mono: true, optional: true, help: '仅 string 方式使用。' }) +
-            F.text('srcEnd', 'string 结束位置', '3', { mono: true, optional: true, help: '仅 string 方式使用。' }), 3), { icon: 'wand' });
+            F.number('srcStart', 'string 起始位置', 0, { min: 0, max: 2147483647, step: 1, help: '仅 string 方式使用。' }) +
+            F.number('srcEnd', 'string 结束位置', 3, { min: 0, max: 2147483647, step: 1, help: '仅 string 方式使用。' }), 3), { icon: 'wand' });
     },
     afterRender(rootEl) {
       // 按操作类型 / 值来源切换字段显隐：只留当前会用到的输入
@@ -121,7 +121,9 @@
         const kind = val('srcKind', 'entity');
         const tgt = val('srcTarget', '@s') || '@s';
         const sp = val('srcPath', '') || '';
-        const st = val('srcStart', '0'), en = val('srcEnd', '3');
+        const stv = val('srcStart', ''), env = val('srcEnd', '');
+        const st = stv === '' ? '' : String(Math.max(0, Math.min(2147483647, int(stv, 0))));
+        const en = env === '' ? '' : String(Math.max(0, Math.min(2147483647, int(env, 3))));
         tail = `string ${kind} ${tgt} ${sp}` + (st !== '' ? ` ${st}` : '') + (en !== '' ? ` ${en}` : '');
       } else {
         tail = `compute default integer ${val('value', '5') || '5'}`;
@@ -346,7 +348,7 @@
       const opts = [{ v: 'value', l: 'value · 返回整数' }, { v: 'fail', l: 'fail · 返回失败' }];
       if (V.atLeast(pid, '1.20.2')) opts.push({ v: 'run', l: 'run · 运行指令并返回' });
       return F.section('返回', '', F.segment('mode', '模式', opts, 'value') +
-        F.number('value', '整数值', 1, { step: 1 }) +
+        F.number('value', '整数值', 1, { min: -2147483648, max: 2147483647, step: 1 }) +
         F.text('cmd', 'run 的指令', 'say done', { mono: true, placeholder: '不需要写前导斜杠' }), { icon: 'return' });
     },
     build(pid) {

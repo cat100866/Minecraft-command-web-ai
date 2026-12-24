@@ -13,7 +13,7 @@
   function attrRow() {
     const op = `<div class="select-wrap"><select class="inp attr-op"><option value="add_value">add_value · 加算</option><option value="add_multiplied_base">add_multiplied_base · 基值乘算</option><option value="add_multiplied_total">add_multiplied_total · 总乘算</option></select></div>`;
     const slot = `<div class="select-wrap"><select class="inp attr-slot"><option value="mainhand">mainhand</option><option value="offhand">offhand</option><option value="hand">hand</option><option value="head">head</option><option value="chest">chest</option><option value="legs">legs</option><option value="feet">feet</option><option value="body">body</option><option value="any">any</option></select></div>`;
-    return `<div class="dyn-row attr-row" data-attr-row><div class="dyn-main">${F.pickerInline('attribute', '')}</div><div class="dyn-mini"><span>数值</span><input type="number" class="inp mono attr-amount" step="0.1" value="5"></div><div class="dyn-mini">${op}</div><div class="dyn-mini">${slot}</div><button type="button" class="icon-btn dyn-del" data-del-row title="删除">×</button></div>`;
+    return `<div class="dyn-row attr-row" data-attr-row><div class="dyn-main">${F.pickerInline('attribute', '')}</div><div class="dyn-mini"><span>数值</span><input type="number" class="inp mono attr-amount" step="0.1" value="5" min="-2147483648" max="2147483647"></div><div class="dyn-mini">${op}</div><div class="dyn-mini">${slot}</div><button type="button" class="icon-btn dyn-del" data-del-row title="删除">×</button></div>`;
   }
   function readEnchRows(scope) {
     return Array.from((scope || document).querySelectorAll('[data-ench-row]')).map(row => ({
@@ -116,15 +116,15 @@
         F.text('cmdStrings', 'custom_model_data · strings', '', { mono: true, placeholder: 'blade, fire（逗号分隔）', optional: true }) +
         dyeField(), 2) :
         (modern ? F.grid(
-          F.text('cmdLegacy', 'custom_model_data', '', { mono: true, placeholder: '例如 123（整数）', optional: true, help: '1.20.5 – 1.21.3 的 custom_model_data 是整数。' }) +
+          F.number('cmdLegacy', 'custom_model_data', 0, { min: 0, max: 2147483647, step: 1, help: '1.20.5 – 1.21.3 的 custom_model_data 是整数（0 表示不写入）。' }) +
           dyeField(), 2) :
           F.grid(
-            F.number('cmdLegacy', 'CustomModelData（旧版 NBT）', 0, { min: 0, step: 1, help: '0 表示不写入；适用于 1.13 – 1.20.4 的 CustomModelData / 1.8 – 1.12 的 dataTag。' }) +
+            F.number('cmdLegacy', 'CustomModelData（旧版 NBT）', 0, { min: 0, max: 2147483647, step: 1, help: '0 表示不写入；适用于 1.13 – 1.20.4 的 CustomModelData / 1.8 – 1.12 的 dataTag。' }) +
             dyeField(), 2));
       const extra = F.section('特殊组件与高级覆盖', '按所选物品显示可用选项：药水内容、不可破坏、耐久损耗与原始组件输入。',
         F.grid(
           F.toggle('unbreakable', '不可破坏（unbreakable）', false) +
-          `<div data-give-only="durable">${F.number('damage', '已损耗耐久（damage）', 0, { min: 0, max: 100000, help: '0 表示新物品，不写入 damage 组件。' })}</div>`, 2) +
+          `<div data-give-only="durable">${F.number('damage', '已损耗耐久（damage）', 0, { min: 0, max: 2147483647, help: '0 表示新物品，不写入 damage 组件。' })}</div>`, 2) +
         `<div data-give-only="potion">${F.picker('potion', 'potion', '药水内容（potion_contents）', '', { optional: true, help: '仅对药水、喷溅药水、滞留药水、药箭有效；留空不写入。' })}</div>` +
         F.textarea('raw', modern ? '自定义组件（高级，可选）' : '自定义 NBT（高级，可选）', '', { mono: true, rows: 2, placeholder: modern ? '[enchantments={sharpness:5},unbreakable={}]' : '{Enchantments:[{id:"sharpness",lvl:5}]}', optional: true, help: modern ? '填写后将完全覆盖上方生成的所有组件（含方括号）。' : '填写后将完全覆盖上方生成的 NBT（含花括号；1.13+ 放在物品名后，1.8–1.12 放在数量与数据值之后）。' }),
         { icon: 'chip' });
@@ -225,7 +225,7 @@
     },
     build(pid) {
       const noSel = V.noSelector(pid);
-      const target = noSel ? (val('target', 'Steve') || 'Steve') : (val('target', '@p') || '@p'), count = Math.max(1, Math.floor(Number(val('count', '1')) || 1));
+      const target = noSel ? (val('target', 'Steve') || 'Steve') : (val('target', '@p') || '@p'), count = Math.max(1, Math.min(6400, Math.floor(Number(val('count', '1')) || 1)));
       if (!V.atLeast(pid, 'legacy-1.7')) return `/give ${target} ${val('legacyItem', '264') || '264'} ${count}`;
       const numMode = V.isLegacy(pid) && val('idMode', 'num') === 'num';
       const item = numMode ? (val('legacyItem', '276') || '276') : (val('item', 'minecraft:diamond_sword') || 'minecraft:diamond_sword');
@@ -256,7 +256,7 @@
           n.push(`display:{${disp.join(',')}}`);
         }
         if (checked('unbreakable')) n.push('Unbreakable:1b');
-        const cmd = val('cmdLegacy', '0'); if (Number(cmd) > 0) n.push(`CustomModelData:${Math.floor(Number(cmd))}`);
+        const cmd = Math.max(0, Math.min(2147483647, Math.floor(Number(val('cmdLegacy', '0')) || 0))); if (cmd > 0) n.push(`CustomModelData:${cmd}`);
         if (potion) n.push(`Potion:"${potion}"`);
         return n.length ? `/give ${target} ${item} ${count} 0 {${n.join(',')}}` : `/give ${target} ${item} ${count} 0`;
       }
@@ -273,7 +273,7 @@
         if (dyeOn && dye !== null) disp.push(`color:${dye}`);
         if (disp.length) n.push(`display:{${disp.join(',')}}`);
         if (checked('unbreakable')) n.push('Unbreakable:1b');
-        const cmd = Number(val('cmdLegacy', '0')) || 0; if (cmd > 0) n.push(`CustomModelData:${Math.floor(cmd)}`);
+        const cmd = Math.max(0, Math.min(2147483647, Math.floor(Number(val('cmdLegacy', '0')) || 0))); if (cmd > 0) n.push(`CustomModelData:${cmd}`);
         if (potion) n.push(`Potion:"${potion}"`);
         // 物品专属旧版 NBT（食物恢复值 / 食用时间 / 弩装填 / 容器内容 等）
         const legacyItem = MC.ItemFields.buildLegacyNbt(pid, compatName, MC.form.root());
@@ -288,14 +288,14 @@
       if (name) comps.push(`custom_name=${F.fmtText(pid, 'name', name)}`);
       if (lore.length) comps.push(`lore=[${lore.map(l => F.fmtText(pid, 'lore', l.text, l.start)).join(',')}]`);
       if (checked('unbreakable')) comps.push('unbreakable={}');
-      const dmg = c.isDurable ? (Number(val('damage', '0')) || 0) : 0; if (dmg > 0) comps.push(`damage=${Math.floor(dmg)}`);
+      const dmg = c.isDurable ? Math.max(0, Math.min(2147483647, Math.floor(Number(val('damage', '0')) || 0))) : 0; if (dmg > 0) comps.push(`damage=${dmg}`);
       if (V.atLeast(pid, '1.21.4')) {
         const floats = val('cmdFloats', '').split(/[,\s]+/).filter(Boolean).map(x => { const v = Number(x); return Number.isFinite(v) ? (Number.isInteger(v) ? v.toFixed(1) + 'f' : v + 'f') : null; }).filter(Boolean);
         const strs = val('cmdStrings', '').split(/[,\s，]+/).map(s => s.trim()).filter(Boolean);
         if (floats.length || strs.length) comps.push(`custom_model_data={${floats.length ? 'floats:[' + floats.join(',') + ']' : ''}${floats.length && strs.length ? ',' : ''}${strs.length ? 'strings:[' + strs.map(s => F.snbt(s)).join(',') + ']' : ''}}`);
         const im = val('itemModel', ''); if (im) comps.push(`item_model='${im.startsWith('minecraft:') || im.includes(':') ? im : 'minecraft:' + im}'`);
       } else {
-        const cmd = Number(val('cmdLegacy', '0')) || 0; if (cmd !== 0) comps.push(`custom_model_data=${Math.floor(cmd)}`);
+        const cmd = Math.max(0, Math.min(2147483647, Math.floor(Number(val('cmdLegacy', '0')) || 0))); if (cmd !== 0) comps.push(`custom_model_data=${cmd}`);
       }
       if (dyeOn && dye !== null) comps.push(`dyed_color=${dye}`);
       if (potion) comps.push(`potion_contents={potion:'${potion}'}`);
@@ -315,16 +315,16 @@
     render(pid) {
       const modern = V.atLeast(pid, '1.20.5'), m214 = V.atLeast(pid, '1.21.4');
       return F.section('目标与物品', '', F.grid(F.text('target', '目标选择器', '@s') + F.picker('item', 'item', '物品', 'minecraft:diamond_sword'), 2) +
-        F.grid(F.number('count', '数量', 1, { min: 1 }) + F.text('name', '自定义名称（可选）', '', { placeholder: '留空不改名', optional: true, format: true, hex: V.atLeast(pid, '1.16') }), 2), { icon: 'box' }) +
+        F.grid(F.number('count', '数量', 1, { min: 1, max: 6400 }) + F.text('name', '自定义名称（可选）', '', { placeholder: '留空不改名', optional: true, format: true, hex: V.atLeast(pid, '1.16') }), 2), { icon: 'box' }) +
         F.section('模型设置', m214 ? '1.21.4+：item_model + custom_model_data 复合映射。' : (modern ? '1.20.5 – 1.21.3：custom_model_data 为整数。' : '1.13 – 1.20.4：写入 NBT CustomModelData。'),
           m214 ? F.grid(F.textWithPicker('itemModel', 'item_model 模型 ID', 'minecraft:diamond_sword', { kind: 'item', pickTitle: '选择物品', help: '模型资源路径，例如 minecraft:item/diamond_sword 或自定义命名空间；也可点右侧按钮从当前版本的物品中选择。' }) +
             F.text('cmdFloats', 'custom_model_data · floats', '1', { mono: true, help: '逗号分隔的浮点数，作为模型选择参数。' }) +
             F.text('cmdStrings', 'custom_model_data · strings', '', { mono: true, optional: true, placeholder: 'blade, fire' }) +
             F.text('cmdFlags', 'custom_model_data · flags', '', { mono: true, optional: true, placeholder: 'true, false（一般留空）' }), 2) :
-            F.grid(F.number('cmdLegacy', 'custom_model_data 数值', 123, { min: 0, step: 1 }) + F.text('name', '占位', '', { className: 'hidden' }), 2), { icon: 'wand' });
+            F.grid(F.number('cmdLegacy', 'custom_model_data 数值', 123, { min: 0, max: 2147483647, step: 1 }) + F.text('name', '占位', '', { className: 'hidden' }), 2), { icon: 'wand' });
     },
     build(pid) {
-      const t = val('target', '@s'), item = val('item', 'minecraft:diamond_sword'), count = Math.max(1, Math.floor(Number(val('count', '1')) || 1)), name = val('name', '');
+      const t = val('target', '@s'), item = val('item', 'minecraft:diamond_sword'), count = Math.max(1, Math.min(6400, Math.floor(Number(val('count', '1')) || 1))), name = val('name', '');
       if (V.isLegacy(pid)) {
         if (!V.atLeast(pid, 'legacy-1.8')) return `/give ${t} ${item} ${count}`;
         const cm = Math.max(0, Math.floor(Number(val('cmdLegacy', '123')) || 0));
@@ -375,7 +375,7 @@
       });
     },
     build(pid) {
-      const t = val('target', V.selfSel(pid)) || V.selfSel(pid), title = val('title', '未命名') || '未命名', author = val('author', 'Steve') || 'Steve', count = Math.max(1, Math.floor(Number(val('count', '1')) || 1));
+      const t = val('target', V.selfSel(pid)) || V.selfSel(pid), title = val('title', '未命名') || '未命名', author = val('author', 'Steve') || 'Steve', count = Math.max(1, Math.min(6400, Math.floor(Number(val('count', '1')) || 1)));
       const rawPages = val('pages', ''), bounds = [];
       const sep = /^[ \t]*---[ \t]*$/gm;
       let lastPos = 0, sm;
@@ -499,7 +499,7 @@
         (V.atLeast(pid, 'legacy-1.9') ? F.toggle('nograv', '不受重力（NoGravity）', false) : ''), { icon: 'box' });
     },
     build(pid) {
-      const item = val('item', 'minecraft:diamond'), count = Math.max(1, Math.floor(Number(val('count', '1')) || 1));
+      const item = val('item', 'minecraft:diamond'), count = Math.max(1, Math.min(6400, Math.floor(Number(val('count', '1')) || 1)));
       const n = [`Item:${MC.C.nbtItem(item, count, pid)}`];
       const delay = Math.max(0, Math.floor(Number(val('delay', '10')) || 0)); if (delay > 0) n.push(`PickupDelay:${Math.min(32767, delay)}s`);
       const age = Math.max(0, Math.floor(Number(val('age', '0')) || 0)); if (age > 0) n.push(`Age:${Math.min(6000, age)}s`);

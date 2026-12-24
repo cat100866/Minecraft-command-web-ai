@@ -23,6 +23,13 @@
   // 已知的数值范围约束（来自服务端实测）
   const RANGE = { speed_multiplier: [0, 1] };
 
+  // 字段范围：数据自带 range > 内置 RANGE 表
+  function fieldRange(f) {
+    if (f && Array.isArray(f.range) && f.range.length === 2 && isFinite(f.range[0]) && isFinite(f.range[1])) return f.range;
+    if (f && RANGE[f.k]) return RANGE[f.k];
+    return null;
+  }
+
   function isEn() { return !!(MC.I18n && MC.I18n.lang === 'en'); }
   function labelOf(x) { return isEn() ? (x.en || x.label) : x.label; }
   function noteOf(x) { return isEn() ? (x.noteEn || x.note) : x.note; }
@@ -92,9 +99,11 @@
       const os = enumOptions(f).map(o => `<option value="${esc(o.v)}">${esc(o.l)}</option>`).join('');
       ctrl = `<div class="select-wrap"><select class="inp" name="${name}"><option value="">默认</option>${os}</select></div>`;
     } else if (f.type === 'int') {
-      ctrl = `<input type="number" class="inp mono" name="${name}" step="1" inputmode="numeric">`;
+      const rng = fieldRange(f);
+      const a = rng ? ` min="${rng[0]}" max="${rng[1]}"` : '';
+      ctrl = `<input type="number" class="inp mono" name="${name}" step="1" inputmode="numeric" data-int="1"${a}>`;
     } else if (f.type === 'float') {
-      const rng = RANGE[f.k];
+      const rng = fieldRange(f);
       const a = rng ? ` min="${rng[0]}" max="${rng[1]}"` : '';
       ctrl = `<input type="number" class="inp mono" name="${name}" step="0.01" inputmode="decimal"${a}>`;
     } else if (f.type === 'snbt') {
@@ -182,6 +191,15 @@
     })).filter(x => normId(x.id));
   }
 
+  // 数值字段截断：把越界输入收回到字段合法范围
+  function clampField(f, v) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return null;
+    const r = fieldRange(f);
+    if (!r) return n;
+    return Math.min(r[1], Math.max(r[0], n));
+  }
+
   // 生成 SNBT / 组件值
   function buildCompValue(pid, comp, root) {
     const cid = comp.id;
@@ -214,8 +232,8 @@
       if (f.type === 'bool') return el.checked ? '1b' : null;
       const v = String(el.value == null ? '' : el.value).trim();
       if (!v) return null;
-      if (f.type === 'int') { const n = Number(v); return Number.isFinite(n) ? String(Math.round(n)) : null; }
-      if (f.type === 'float') { const n = Number(v); return Number.isFinite(n) ? n + 'f' : null; }
+      if (f.type === 'int') { const n = clampField(f, v); return n === null ? null : String(Math.round(n)); }
+      if (f.type === 'float') { const n = clampField(f, v); return n === null ? null : n + 'f'; }
       if (f.type === 'enum') return C.snbt(pid, v);
       if (f.type === 'snbt') return v;
       return C.snbt(pid, v);
@@ -228,10 +246,10 @@
       const v = String(el.value == null ? '' : el.value).trim();
       if (!v) return;
       if (f.type === 'int') {
-        const n = Number(v); if (!Number.isFinite(n)) return;
+        const n = clampField(f, v); if (n === null) return;
         parts.push(f.k + ':' + Math.round(n));
       } else if (f.type === 'float') {
-        const n = Number(v); if (!Number.isFinite(n)) return;
+        const n = clampField(f, v); if (n === null) return;
         parts.push(f.k + ':' + n + 'f');
       } else if (f.type === 'enum') {
         parts.push(f.k + ':' + C.snbt(pid, v));
@@ -250,19 +268,20 @@
   // 生成该物品的组件串（1.20.5+ 形式：comp=value）
   function buildComponents(pid, itemId, root) {
     const comps = compsFor(itemId, pid);
-    const parts = [];
+    let parts = [];
     comps.forEach(c => {
       const v = buildCompValue(pid, c, root);
       if (v === null) return;
       parts.push(c.id + '=' + v);
     });
-    // max_stack_size 与 damage 不能同时出现（服务端会报 Item cannot be both damageable and stackable）
+    // 可损耗物品（钻石剑等）不能带 max_stack_size：服务端报
+    // 「Item cannot be both damageable and stackable」，所以对耐久物品丢弃它
+    const durable = !!(MC.DURABLE_ITEMS && MC.DURABLE_ITEMS.has(normId(itemId)));
+    if (durable) parts = parts.filter(x => x.indexOf('max_stack_size=') !== 0);
+    // 普通物品：max_stack_size 与 damage 互斥（同时给 damage 时以堆叠优先，去掉 damage）
     const hasStack = parts.some(x => x.indexOf('max_stack_size=') === 0);
     const hasDamage = parts.some(x => x.indexOf('damage=') === 0);
-    if (hasStack && hasDamage) {
-      // 优先保留 max_stack_size（用户显式设置的堆叠上限更直观），去掉 damage
-      return parts.filter(x => x.indexOf('damage=') !== 0);
-    }
+    if (hasStack && hasDamage) return parts.filter(x => x.indexOf('damage=') !== 0);
     return parts;
   }
 
@@ -311,8 +330,8 @@
           if (f.type === 'bool') { if (el.checked) inner.push(`${key}:1b`); return; }
           const v = String(el.value == null ? '' : el.value).trim();
           if (!v) return;
-          if (f.type === 'int') { const n = Number(v); if (Number.isFinite(n)) inner.push(`${key}:${Math.round(n)}`); }
-          else if (f.type === 'float') { const n = Number(v); if (Number.isFinite(n)) inner.push(`${key}:${n}f`); }
+          if (f.type === 'int') { const n = clampField(f, v); if (n !== null) inner.push(`${key}:${Math.round(n)}`); }
+          else if (f.type === 'float') { const n = clampField(f, v); if (n !== null) inner.push(`${key}:${n}f`); }
           else inner.push(`${key}:${C.snbt(pid, v)}`);
         });
         if (inner.length) { parts.push(`${map.wrap}:{${inner.join(',')}}`); used[map.wrap] = 1; }
@@ -328,8 +347,8 @@
           if (!el) return;
           const v = String(el.value == null ? '' : el.value).trim();
           if (!v) return;
-          if (f.type === 'int') { const n = Number(v); if (Number.isFinite(n)) { parts.push(`${key}:${Math.round(n)}`); used[key] = 1; } }
-          else if (f.type === 'float') { const n = Number(v); if (Number.isFinite(n)) { parts.push(`${key}:${n}f`); used[key] = 1; } }
+          if (f.type === 'int') { const n = clampField(f, v); if (n !== null) { parts.push(`${key}:${Math.round(n)}`); used[key] = 1; } }
+          else if (f.type === 'float') { const n = clampField(f, v); if (n !== null) { parts.push(`${key}:${n}f`); used[key] = 1; } }
         });
         return;
       }

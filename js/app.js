@@ -502,6 +502,7 @@
     App.editorDirty = false;
     setEditorNotice('', '');
     updateValidateBtn();
+    enforceNumbers(form);
     rebuild();
     if (!silent) { const ws = $('#preview'); if (ws && window.innerWidth < 980) { /* 保持位置 */ } }
   }
@@ -533,13 +534,46 @@
     }
     if (e.target.closest('[data-del-row]')) { const row = e.target.closest('.dyn-row'); if (row) { row.remove(); scheduleRebuild(); } return; }
   }
+  // ── 数值输入限制 ────────────────────────────────────────────────────────
+  // 所有 type=number 控件在输入 / 失焦时按 min / max 截断，整数型（step=1）取整；
+  // 防止浏览器 min/max 只做校验、用户粘贴越界值后仍被写进指令。
+  function clampNumberInput(el) {
+    if (!el || el.tagName !== 'INPUT' || el.type !== 'number') return false;
+    const raw = el.value;
+    if (raw === '' || raw === '-' || raw === '.' || raw === '-.') return false;
+    let n = Number(raw);
+    if (!Number.isFinite(n)) return false;
+    const min = el.min !== '' ? Number(el.min) : -Infinity;
+    const max = el.max !== '' ? Number(el.max) : Infinity;
+    const integer = el.dataset.int === '1' || el.step === '1';
+    if (integer) n = Math.trunc(n);
+    if (n < min) n = min;
+    if (n > max) n = max;
+    const out = String(n);
+    if (out !== raw) { el.value = out; return true; }
+    return false;
+  }
+  function enforceNumbers(scope) {
+    const rootEl = scope || $('#form-fields');
+    if (!rootEl) return;
+    rootEl.querySelectorAll('input[type="number"]').forEach(clampNumberInput);
+  }
+
   function onFormInput(e) {
+    // 先做数值截断（越界值写回后仍触发 rebuild）
+    const t = e && e.target;
+    if (t && t.tagName === 'INPUT' && t.type === 'number') clampNumberInput(t);
     // 双向回写期间的程序性输入不清除编辑态
     if (App.editorDirty && !App._applyingEditor) { App.editorDirty = false; setEditorNotice('', ''); const pv = $('#preview'); if (pv) pv.classList.remove('edited'); }
     // 忽略向导内部自行触发的重建（它自己会调用 rebuild），但重复调用也无害
     scheduleRebuild();
   }
   function onFormChange(e) { onFormInput(e); }
+  // 表单重绘后（openCmd / afterRender）统一再截断一次，避免模板默认值越界或回写非法值
+  function numberGuard() {
+    setTimeout(() => enforceNumbers(), 0);
+  }
+  App.numberGuard = numberGuard;
   App.rebuild = rebuild;
 
   // ── 指令栏双向编辑 ──────────────────────────────────────────────────────
