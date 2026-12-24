@@ -2,8 +2,8 @@
 (function () {
   const MC = window.MC = window.MC || {};
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const KIND_TITLE = { item: '物品', block: '方块', entity: '实体', effect: '状态效果', enchant: '附魔', attribute: '属性', potion: '药水', particle: '粒子', biome: '群系', damage: '伤害类型', structure: '结构', sound: '音效', dialog: '对话框', slot: '槽位' };
-  const KIND_ICON = { item: 'sword', block: 'block', entity: 'creeper', effect: 'spark', enchant: 'book', attribute: 'heart', potion: 'flask', particle: 'spark', biome: 'globe', damage: 'zap', structure: 'frame', sound: 'megaphone', dialog: 'chat', slot: 'package' };
+  const KIND_TITLE = { item: '物品', legacy_item: '编号物品', block: '方块', entity: '实体', effect: '状态效果', enchant: '附魔', attribute: '属性', potion: '药水', particle: '粒子', biome: '群系', damage: '伤害类型', structure: '结构', sound: '音效', dialog: '对话框', slot: '槽位' };
+  const KIND_ICON = { item: 'sword', legacy_item: 'box', block: 'block', entity: 'creeper', effect: 'spark', enchant: 'book', attribute: 'heart', potion: 'flask', particle: 'spark', biome: 'globe', damage: 'zap', structure: 'frame', sound: 'megaphone', dialog: 'chat', slot: 'package' };
 
   let ov, modal, listEl, searchEl, titleEl, metaEl, footEl, sentinel, emptyEl, clearBtn;
   const S = { kind: '', rows: [], filtered: [], rendered: 0, sel: -1, onPick: null, optional: false, io: null, returnFocus: null };
@@ -11,7 +11,7 @@
   // 所有注册表类选择项都按当前版本过滤；上下文过滤（如 give 按物品过滤附魔）由表单设置
   MC.PickerFilters = MC.PickerFilters || {};
   MC.PickerContext = MC.PickerContext || {};
-  const VERSIONED_KINDS = () => Object.keys(MC.OPTION_SINCE || {}).concat(['item', 'block', 'potion', 'attribute']);
+  const VERSIONED_KINDS = () => Object.keys(MC.OPTION_SINCE || {}).concat(['item', 'legacy_item', 'block', 'potion', 'attribute']);
 
   function verTag() {
     const st = MC.App && MC.App.state;
@@ -82,7 +82,7 @@
   function finish(raw) {
     const cb = S.onPick; close(); if (cb) cb(raw);
   }
-  function choose(row) { if (!row) return; finish(S.kind === 'sound' ? 'minecraft:' + row[0] : 'minecraft:' + row[0]); }
+  function choose(row) { if (!row) return; finish(S.kind === 'legacy_item' ? String(row[0]) : 'minecraft:' + row[0]); }
 
   function applyFilter(currentRaw) {
     const q = searchEl.value.trim().toLowerCase();
@@ -94,12 +94,13 @@
       const scored = [];
       for (let i = 0; i < rows.length; i++) {
         const r = rows[i]; const id = String(r[0]).toLowerCase(), zh = String(r[1] || '').toLowerCase(), en = String(r[2] || '').toLowerCase();
+        const ns = S.kind === 'legacy_item' ? String(r[4] || '').toLowerCase() : '';
         let ok = true, score = 0;
         for (const t of terms) {
           let s = 0;
-          if (id === t || zh === t || en === t) s = 100;
-          else if (id.startsWith(t) || zh.startsWith(t) || en.startsWith(t)) s = 70;
-          else if (id.indexOf(t) >= 0 || zh.indexOf(t) >= 0 || en.indexOf(t) >= 0) s = 40;
+          if (id === t || zh === t || en === t || (ns && ns === t)) s = 100;
+          else if (id.startsWith(t) || zh.startsWith(t) || en.startsWith(t) || (ns && ns.startsWith(t))) s = 70;
+          else if (id.indexOf(t) >= 0 || zh.indexOf(t) >= 0 || en.indexOf(t) >= 0 || (ns && ns.indexOf(t) >= 0)) s = 40;
           else if (t.length >= 2 && (id.replace(/_/g, '').indexOf(t.replace(/_/g, '')) >= 0)) s = 20;
           if (!s) { ok = false; break; }
           score += s;
@@ -137,6 +138,17 @@
     const html = [];
     for (let i = S.rendered; i < end; i++) {
       const r = S.filtered[i], raw = String(r[0]);
+      if (S.kind === 'legacy_item') {
+        const enMode = !!(MC.I18n && MC.I18n.lang === 'en');
+        const zh = enMode ? (r[2] || r[1] || raw) : (r[1] || r[2] || raw);
+        const sub = enMode ? ((r[1] && r[1] !== zh ? r[1] + ' · ' : '') + '#' + raw + ' · ' + (r[4] || '')) :
+          ('#' + raw + ' · ' + (r[4] || ''));
+        const sinceRaw = MC.pickerSince ? MC.pickerSince(S.kind, r) : (typeof r[3] === 'string' ? r[3] : '');
+        const since = sinceRaw ? `<span class="pr-since">${esc(sinceRaw)}+</span>` : '';
+        html.push(`<button type="button" class="picker-row" role="option" data-i="${i}"><span class="tile tile-item">${MC.tileHtml('item', r[4] || raw)}</span>` +
+          `<span class="pr-main"><span class="pr-zh">${esc(zh)}</span><span class="pr-en">${esc(sub)}</span></span>${since}</button>`);
+        continue;
+      }
       const isSound = S.kind === 'sound';
       const enMode = !!(MC.I18n && MC.I18n.lang === 'en');
       const pretty = raw.replace(/[_\/]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
@@ -187,7 +199,12 @@
   function syncField(field, raw) {
     const kind = field.dataset.picker; const d = MC.Desc(kind, raw, field.dataset.optional === '1');
     const input = field.querySelector('input[type="hidden"]'); if (input) input.value = raw;
-    const iconEl = field.querySelector('[data-picker-icon]'); if (iconEl) { iconEl.innerHTML = d.empty ? MC.icon(KIND_ICON[kind] || 'box', 18) : MC.tileHtml(kind, MC.normId(raw)); }
+    const iconEl = field.querySelector('[data-picker-icon]');
+    if (iconEl) {
+      const tileKind = kind === 'legacy_item' ? 'item' : kind;
+      const tileRaw = kind === 'legacy_item' ? ((MC.LEGACY_ID_TO_NAME || {})[MC.normId(raw)] || MC.normId(raw)) : MC.normId(raw);
+      iconEl.innerHTML = d.empty ? MC.icon(KIND_ICON[kind] || 'box', 18) : MC.tileHtml(tileKind, tileRaw);
+    }
     const zhEl = field.querySelector('[data-picker-zh]'); if (zhEl) zhEl.textContent = d.zh;
     const idEl = field.querySelector('[data-picker-id]'); if (idEl) idEl.textContent = d.id;
     field.classList.toggle('is-empty', !!d.empty);

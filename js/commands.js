@@ -58,8 +58,8 @@
       ['dark_gray', '深灰色', '#555555'], ['blue', '蓝色', '#5555ff'], ['green', '绿色', '#55ff55'], ['aqua', '青色', '#55ffff'],
       ['red', '红色', '#ff5555'], ['light_purple', '粉紫色', '#ff55ff'], ['yellow', '黄色', '#ffff55'], ['white', '白色', '#ffffff']
     ],
-    // 原版文本调色盘：颜色与样式作为工具栏状态保存，输入框只放纯文本，
-    // 生成时直接输出文本组件的 color / bold / italic / underlined / strikethrough / obfuscated 字段
+    // 原版文本调色盘：颜色与样式按字符片段保存（ranges）并维护当前笔刷（brush），
+    // 输入框始终只放纯文本；生成时直接输出文本组件的 extra 分段字段。
     formatBar(name, opts = {}) {
       const styles = [
         ['bold', 'B', '粗体', 'fmt-b'], ['italic', 'I', '斜体', 'fmt-i'], ['underlined', 'U', '下划线', 'fmt-u'],
@@ -72,21 +72,78 @@
       const btns = styles.map(([key, txt, label, cls]) =>
         `<button type="button" class="fmt-btn ${cls}" data-fmt-style="${key}" data-fmt-name="${esc(name)}" title="${esc(label)}" aria-label="${esc(label)}">${txt}</button>`).join('');
       const reset = `<button type="button" class="fmt-btn fmt-r" data-fmt-reset="${esc(name)}" title="清除所有格式" aria-label="清除所有格式">R</button>`;
-      return `<div class="fmt-bar" data-fmt-bar="${esc(name)}"><span class="fmt-title">调色盘</span><div class="fmt-colors">${defBtn}${swatches}${hexBtn}</div><div class="fmt-styles">${btns}${reset}</div><div class="fmt-preview" data-fmt-preview="${esc(name)}"><span class="fmt-preview-label">预览</span><span class="fmt-preview-body" data-fmt-preview-body></span></div><input type="hidden" data-fmt-state="${esc(name)}" value="{}"></div>`;
+      return `<div class="fmt-bar" data-fmt-bar="${esc(name)}"><span class="fmt-title">调色盘</span><div class="fmt-colors">${defBtn}${swatches}${hexBtn}</div><div class="fmt-styles">${btns}${reset}</div><div class="fmt-preview" data-fmt-preview="${esc(name)}"><span class="fmt-preview-label">预览</span><span class="fmt-preview-body" data-fmt-preview-body></span></div><input type="hidden" data-fmt-state="${esc(name)}" value='{"brush":{},"ranges":[]}'></div>`;
+    },
+    FMT_STYLES: ['bold', 'italic', 'underlined', 'strikethrough', 'obfuscated'],
+    normalizeSpec(o) {
+      const out = {};
+      if (!o || typeof o !== 'object') return out;
+      if (typeof o.color === 'string' && (/^#[0-9a-fA-F]{6}$/.test(o.color) || F.COLORS.some(c => c[0] === o.color))) out.color = o.color;
+      F.FMT_STYLES.forEach(k => { if (o[k] === true || o[k] === 1 || o[k] === '1b') out[k] = true; });
+      return out;
     },
     fmtState(name) {
       const form = document.getElementById('form-fields');
       const el = form && form.querySelector('[data-fmt-state="' + name + '"]');
-      if (!el) return {};
-      try { return JSON.parse(el.value || '{}') || {}; } catch (e) { return {}; }
+      if (!el) return { brush: {}, ranges: [] };
+      let raw = {};
+      try { raw = JSON.parse(el.value || '{}') || {}; } catch (e) { raw = {}; }
+      if (!raw.brush && !raw.ranges) return { brush: F.normalizeSpec(raw), ranges: [] };
+      const brush = F.normalizeSpec(raw.brush);
+      const ranges = (Array.isArray(raw.ranges) ? raw.ranges : []).map(r => {
+        const s = Math.max(0, Math.floor(Number(r && r.s) || 0));
+        const e = Math.max(s, Math.floor(Number(r && r.e) || 0));
+        return Object.assign({ s, e }, F.normalizeSpec(r));
+      }).filter(r => r.e > r.s && Object.keys(F.normalizeSpec(r)).length).sort((a, b) => a.s - b.s || a.e - b.e);
+      return { brush, ranges };
     },
-    fmtSpec(name) {
-      const st = F.fmtState(name), out = {};
-      if (st.color) out.color = st.color;
-      ['bold', 'italic', 'underlined', 'strikethrough', 'obfuscated'].forEach(k => { if (st[k]) out[k] = true; });
+    // 兼容旧调用：返回当前笔刷样式
+    fmtSpec(name) { return F.fmtState(name).brush; },
+    // 把纯文本按 ranges 切分为带文本组件字段的段数组
+    fmtSegments(name, text, offset = 0) {
+      const s = String(text == null ? '' : text);
+      const base = Number(offset) || 0, end = base + s.length;
+      const cuts = new Set([0, s.length]);
+      const rel = [];
+      F.fmtState(name).ranges.forEach(r => {
+        const a = Math.max(base, Math.min(end, r.s)), b = Math.max(base, Math.min(end, r.e));
+        if (b > a) {
+          const x = a - base, y = b - base;
+          rel.push({ s: x, e: y, spec: F.normalizeSpec(r) });
+          cuts.add(x); cuts.add(y);
+        }
+      });
+      const pts = Array.from(cuts).sort((a, b) => a - b);
+      const segs = [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        if (b <= a) continue;
+        const spec = {};
+        rel.forEach(r => { if (r.s <= a && r.e >= b) Object.assign(spec, r.spec); });
+        const chunk = s.slice(a, b);
+        if (chunk) segs.push(Object.assign({ text: chunk }, spec));
+      }
+      return segs.length ? segs : [{ text: '' }];
+    },
+    fmtComponent(name, text, offset = 0) {
+      const segs = F.fmtSegments(name, text, offset);
+      return segs.length === 1 ? segs[0] : { text: '', extra: segs };
+    },
+    fmtText(pid, name, text, offset = 0) { return C.textSnbt(pid, F.fmtComponent(name, text, offset)); },
+    linesWithOffset(s) {
+      s = String(s == null ? '' : s);
+      const out = [];
+      let i = 0, start = 0;
+      while (i <= s.length) {
+        if (i === s.length || s[i] === '\n' || s[i] === '\r') {
+          out.push({ text: s.slice(start, i), start });
+          if (i === s.length) break;
+          i += (s[i] === '\r' && s[i + 1] === '\n') ? 2 : 1;
+          start = i;
+        } else i++;
+      }
       return out;
     },
-    fmtText(pid, name, text) { return C.textSnbt(pid, Object.assign({ text }, F.fmtSpec(name))); },
     number(name, label, value = 0, opts = {}) {
       const attrs = `type="number" class="inp mono" name="${name}" value="${esc(value)}" ${opts.min !== undefined ? `min="${opts.min}"` : ''} ${opts.max !== undefined ? `max="${opts.max}"` : ''} ${opts.step !== undefined ? `step="${opts.step}"` : ''} inputmode="decimal"`;
       return F.field(label, `<input ${attrs}>`, opts);

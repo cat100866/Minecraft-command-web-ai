@@ -36,7 +36,8 @@
     '物品': 'Select Item', '方块': 'Select Block', '实体': 'Select Entity', '状态效果': 'Select Status Effect',
     '附魔': 'Select Enchantment', '属性': 'Select Attribute', '药水': 'Select Potion', '粒子': 'Select Particle',
     '群系': 'Select Biome', '伤害类型': 'Select Damage Type', '结构': 'Select Structure', '音效': 'Select Sound',
-    '对话框': 'Select Dialog', '槽位': 'Select Slot', '选项': 'Select Option'
+    '对话框': 'Select Dialog', '槽位': 'Select Slot', '选项': 'Select Option',
+    '编号物品': 'Select Numeric Item'
   };
 
   function notesEn(str) {
@@ -90,6 +91,7 @@
     [/^物品 · ([\d,]+) 方块 · ([\d,]+) 实体$/, 'Items · $1 blocks · $2 entities'],
     [/^· 覆盖 Minecraft Java Edition (.+) 全部 ([\d,]+) 个正式版$/, '· Covers all $2 releases of Minecraft Java Edition $1'],
     [/^支持中文名、English Name 与物品 ID 搜索；当前版本可用 ([\d,]+) 件物品（已按版本过滤）。$/, 'Search by Chinese name, English name or item ID; $1 items available in this version (filtered by version).'],
+    [/^按中文名、英文名、编号或旧版 ID 搜索；当前版本可用 ([\d,]+) 个编号物品。$/, 'Search by Chinese name, English name, number or legacy ID; $1 numeric items available in this version.'],
     [/^\+(\d+) (新指令|指令|能力)$/, (m, n, what) => `+${n} ${what === '新指令' ? 'new commands' : what === '指令' ? 'commands' : 'features'}`],
     [/^已连接 · (.+)$/, 'Connected · $1'],
     [/^分组：(.+)$/, 'Group: $1'],

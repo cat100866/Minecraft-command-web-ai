@@ -17,7 +17,7 @@
       const hint = V.atLeast(pid, 'legacy-1.8') && V.before(pid, '1.11') ? '1.8 – 1.10.2 的 /title 只支持 title / subtitle / times / clear / reset（actionbar 1.11 起）。' : '';
       return F.section('标题设置', hint, F.text('target', '目标玩家', '@a', { mono: true }) +
         F.segment('act', '显示位置 / 操作', acts, 'title') +
-        F.text('text', '显示文本', '欢迎来到我的世界', { placeholder: '用上方调色盘选择颜色与样式；1.21.5+ 自动转为 SNBT 文本组件，此前为 JSON', format: true, hex: V.atLeast(pid, '1.16') }) +
+        F.text('text', '显示文本', '欢迎来到我的世界', { placeholder: '选中文字后点调色盘给片段着色，或先选颜色再输入；1.21.5+ 用 SNBT，此前用 JSON', format: true, hex: V.atLeast(pid, '1.16') }) +
         F.grid(F.number('fadeIn', '淡入（刻）', 10, { min: 0 }) + F.number('stay', '停留（刻）', 70, { min: 0 }) + F.number('fadeOut', '淡出（刻）', 20, { min: 0 }), 3), { icon: 'monitor' });
     },
     build(pid) {
@@ -34,11 +34,11 @@
     id: 'tellraw', cat: 'text', icon: 'chat', name: '富文本消息', usage: '/tellraw <目标> <文本组件>', desc: '发送可带颜色、粗体、斜体与点击事件的富文本消息；1.21.5+ 使用 SNBT，此前使用 JSON，点击事件格式随版本自动切换。',
     render(pid) {
       return F.section('消息内容', '', F.text('target', '目标玩家', '@a', { mono: true }) +
-        F.textarea('text', '文本内容', '点击这里领取奖励！', { rows: 2, format: true, hex: V.atLeast(pid, '1.16'), help: '输入框只填纯文本；用上方调色盘选择颜色与样式，生成时直接写入文本组件字段。' }) +
+        F.textarea('text', '文本内容', '点击这里领取奖励！', { rows: 2, format: true, hex: V.atLeast(pid, '1.16'), help: '输入框只填纯文本；选中文字后点调色盘可单独设置颜色和样式，或先选颜色再输入。' }) +
         F.grid(F.text('clickCmd', '点击时执行指令（可选）', 'give ' + V.selfSel(pid) + ' minecraft:bread 8', { mono: true, optional: true }) + '<div></div>', 2), { icon: 'chat' });
     },
     build(pid) {
-      const spec = Object.assign({ text: val('text', '') }, F.fmtSpec('text'));
+      const spec = F.fmtComponent('text', val('text', ''));
       const click = F.stripSlash(val('clickCmd', ''));
       if (click) spec.click = click;
       // 1.21.5（25w02a）起文本组件用 SNBT 传入命令；此前为 JSON 字符串

@@ -82,18 +82,22 @@
         F.text('target', noSel ? '目标玩家名（1.3.1 及更早不支持选择器）' : '目标选择器', noSel ? 'Steve' : '@p', { placeholder: noSel ? '在线玩家名，如 Steve' : '@p / @s / @a / 玩家名', help: noSel ? '1.3.1 及更早没有 @p/@s 选择器，必须填写在线玩家名。' : '例如 @p、@a、@s 或 Steve。' }) +
         (noSel ? '' : F.chips('快速选择', [{ l: '@p 最近玩家', v: '@p' }].concat(V.atLeast(pid, '1.12') ? [{ l: '@s 执行者', v: '@s' }] : []).concat([{ l: '@a 所有玩家', v: '@a' }, { l: '@r 随机玩家', v: '@r' }]), 'target')),
         2);
+      const numCount = MC.pickerRows('legacy_item').length;
       if (ancient) {
         return F.section('旧版给予', '1.0 – 1.6.4 使用数字物品 ID；这里只生成最基础的 /give。', F.grid(
-          F.text('legacyItem', '数字物品 ID', '264', { mono: true, help: '示例：264 = 钻石，276 = 钻石剑，1 = 石头。请按对应版本 ID 表填写。' }) +
+          F.picker('legacy_item', 'legacyItem', '数字物品 ID', '264', { badge: '按版本过滤', help: `按中文名、英文名、编号或旧版 ID 搜索；当前版本可用 ${numCount.toLocaleString()} 个编号物品。` }) +
           F.number('count', '数量', 1, { min: 1, max: 64 }), 2)) + target;
       }
       const itemCount = MC.pickerRows('item').length;
-      const d = F.picker('item', 'item', '选择物品', 'minecraft:diamond_sword', { badge: '中 / 英搜索', help: `支持中文名、English Name 与物品 ID 搜索；当前版本可用 ${itemCount.toLocaleString()} 件物品（已按版本过滤）。` });
+      const idMode = legacy ? F.segment('idMode', '物品写法', [{ v: 'num', l: '数字编号（旧版）' }, { v: 'name', l: '名称 ID' }], 'num') : '';
+      const numPicker = `<div data-give-idmode="num">${F.picker('legacy_item', 'legacyItem', '选择编号物品', '276', { badge: '按版本过滤', help: `按中文名、英文名、编号或旧版 ID 搜索；当前版本可用 ${numCount.toLocaleString()} 个编号物品。` })}</div>`;
+      const namePicker = `<div data-give-idmode="name"${legacy ? ' class="hidden"' : ''}>${F.picker('item', 'item', '选择物品', 'minecraft:diamond_sword', { badge: '中 / 英搜索', help: `支持中文名、English Name 与物品 ID 搜索；当前版本可用 ${itemCount.toLocaleString()} 件物品（已按版本过滤）。` })}</div>`;
+      const d = legacy ? idMode + numPicker + namePicker : namePicker;
       const quality = F.grid(
         F.number('count', '数量', 1, { min: 1, max: 6400, step: 1, help: modern ? '超出堆叠上限时指令会报错；可使用 /give 的分次给予。' : '1–64 为常规堆叠。' }) +
-        F.text('name', '自定义名称', '', { placeholder: '例如：Excalibur（留空则不改名）', format: true, hex: V.atLeast(pid, '1.16'), help: '用上方调色盘选择颜色与样式（粗体 / 斜体 / 下划线 / 中划线 / 乱码）；输入框只填纯文本，生成时写入文本组件。' }),
+        F.text('name', '自定义名称', '', { placeholder: '例如：Excalibur（留空则不改名）', format: true, hex: V.atLeast(pid, '1.16'), help: '选中文字后点上方调色盘只改该片段，或先选颜色再输入；输入框只填纯文本，生成时写入文本组件。' }),
         2) +
-        F.textarea('lore', '物品描述（Lore）', '', { rows: 2, placeholder: '每行一条描述，例如：\n传说中被选中的剑\n攻击力 +5', format: true, hex: V.atLeast(pid, '1.16'), help: '每行文字生成一条 Lore；用上方调色盘选择颜色与样式。' });
+        F.textarea('lore', '物品描述（Lore）', '', { rows: 2, placeholder: '每行一条描述，例如：\n传说中被选中的剑\n攻击力 +5', format: true, hex: V.atLeast(pid, '1.16'), help: '每行文字生成一条 Lore；选中文字后点调色盘可为片段单独着色，或先选颜色再输入。' });
       const defEnchList = MC.pickerRows('enchant').map(r => r[0]);
       const swordEnch = (MC.ITEM_ENCHS && MC.ITEM_ENCHS['diamond_sword']) || [];
       const defEnch = (defEnchList.includes('sharpness') && swordEnch.includes('sharpness')) ? 'sharpness' :
@@ -130,7 +134,7 @@
       const add = rootEl.querySelector('[data-add-ench]');
       if (add) add.addEventListener('click', () => {
         const pid = (MC.App && MC.App.state && MC.App.state.pid) || '26.4.1';
-        const c = giveCompat(val('item', 'minecraft:diamond_sword'), checked('forceEnch'));
+        const c = giveCompat(activeItem(), checked('forceEnch'));
         rootEl.querySelector('#ench-rows').insertAdjacentHTML('beforeend', enchRow(c.firstEnch ? 'minecraft:' + c.firstEnch : '', 1));
         MC.bindPickers(rootEl);
         if (sync) sync();
@@ -141,8 +145,20 @@
       let syncDye = () => {};
       if (dye && wrap) { syncDye = () => wrap.classList.toggle('hidden', !dye.checked); dye.addEventListener('change', syncDye); }
       const itemIn = rootEl.querySelector('input[name="item"]'), forceIn = rootEl.querySelector('[name="forceEnch"]');
+      const modeIn = rootEl.querySelector('input[name="idMode"]'), numIn = rootEl.querySelector('input[name="legacyItem"]');
+      const numWrap = rootEl.querySelector('[data-give-idmode="num"]'), nameWrap = rootEl.querySelector('[data-give-idmode="name"]');
+      const activeItem = () => {
+        const numMode = !modeIn || modeIn.value === 'num';
+        if (numMode) {
+          const id = String(numIn ? numIn.value : '276').trim();
+          return 'minecraft:' + ((MC.LEGACY_ID_TO_NAME || {})[id] || 'diamond_sword');
+        }
+        return itemIn ? itemIn.value : 'minecraft:diamond_sword';
+      };
       function sync() {
-        const c = giveCompat(itemIn ? itemIn.value : 'minecraft:diamond_sword', forceIn && forceIn.checked);
+        if (numWrap) numWrap.classList.toggle('hidden', !!modeIn && modeIn.value !== 'num');
+        if (nameWrap) nameWrap.classList.toggle('hidden', !!modeIn && modeIn.value === 'num');
+        const c = giveCompat(activeItem(), forceIn && forceIn.checked);
         MC.PickerFilters.enchant = row => c.allowed.has(row[0]);
         MC.PickerContext.enchant = c.force ? '强制模式 · 该版本全部附魔' : ('仅适用于 ' + (c.id || '当前物品'));
         rootEl.querySelectorAll('[data-give-only]').forEach(el => {
@@ -164,7 +180,9 @@
         });
         syncDye();
       }
-      if (itemIn) { itemIn.addEventListener('change', sync); itemIn.addEventListener('input', sync); }
+      [itemIn, numIn, modeIn].forEach(el => {
+        if (el) { el.addEventListener('change', sync); el.addEventListener('input', sync); }
+      });
       if (forceIn) forceIn.addEventListener('change', sync);
       sync();
     },
@@ -172,10 +190,16 @@
       const noSel = V.noSelector(pid);
       const target = noSel ? (val('target', 'Steve') || 'Steve') : (val('target', '@p') || '@p'), count = Math.max(1, Math.floor(Number(val('count', '1')) || 1));
       if (!V.atLeast(pid, 'legacy-1.7')) return `/give ${target} ${val('legacyItem', '264') || '264'} ${count}`;
-      const item = val('item', 'minecraft:diamond_sword') || 'minecraft:diamond_sword';
+      const numMode = V.isLegacy(pid) && val('idMode', 'num') === 'num';
+      const item = numMode ? (val('legacyItem', '276') || '276') : (val('item', 'minecraft:diamond_sword') || 'minecraft:diamond_sword');
+      const compatName = numMode ? ('minecraft:' + ((MC.LEGACY_ID_TO_NAME || {})[item.trim()] || 'diamond_sword')) : item;
       const modern = V.atLeast(pid, '1.20.5'), raw = val('raw', '');
-      const name = val('name', ''), lore = val('lore', '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-      const c = giveCompat(item, checked('forceEnch'));
+      const name = val('name', '');
+      const lore = F.linesWithOffset(val('lore', '')).map(x => {
+        const lead = x.text.length - x.text.trimStart().length;
+        return { text: x.text.trim(), start: x.start + lead };
+      }).filter(x => x.text);
+      const c = giveCompat(compatName, checked('forceEnch'));
       const enchType = (c.isBook || c.force) ? val('enchType', 'enchantments') : 'enchantments';
       const enchRows = readEnchRows(MC.form.root()).filter(r => c.allowed.has(normItem(r.id)));
       const dyeOn = c.isDye && checked('useDye'), dye = colorInt(val('dyeColor', '#ff5555'));
@@ -190,7 +214,7 @@
         if (name || lore.length || (dyeOn && dye !== null)) {
           const disp = [];
           if (name) disp.push(`Name:${F.fmtText(pid, 'name', name)}`);
-          if (lore.length) disp.push(`Lore:[${lore.map(l => F.fmtText(pid, 'lore', l)).join(',')}]`);
+          if (lore.length) disp.push(`Lore:[${lore.map(l => F.fmtText(pid, 'lore', l.text, l.start)).join(',')}]`);
           if (dyeOn && dye !== null) disp.push(`color:${dye}`);
           n.push(`display:{${disp.join(',')}}`);
         }
@@ -208,7 +232,7 @@
         if (enchField) n.push(enchField);
         const disp = [];
         if (name) disp.push(`Name:${F.fmtText(pid, 'name', name)}`);
-        if (lore.length) disp.push(`Lore:[${lore.map(l => F.fmtText(pid, 'lore', l)).join(',')}]`);
+        if (lore.length) disp.push(`Lore:[${lore.map(l => F.fmtText(pid, 'lore', l.text, l.start)).join(',')}]`);
         if (dyeOn && dye !== null) disp.push(`color:${dye}`);
         if (disp.length) n.push(`display:{${disp.join(',')}}`);
         if (checked('unbreakable')) n.push('Unbreakable:1b');
@@ -222,7 +246,7 @@
       const comps = [];
       if (enchRows.length) comps.push(`${enchType === 'stored_enchantments' ? 'stored_enchantments' : 'enchantments'}=${C.enchMap(enchRows)}`);
       if (name) comps.push(`custom_name=${F.fmtText(pid, 'name', name)}`);
-      if (lore.length) comps.push(`lore=[${lore.map(l => F.fmtText(pid, 'lore', l)).join(',')}]`);
+      if (lore.length) comps.push(`lore=[${lore.map(l => F.fmtText(pid, 'lore', l.text, l.start)).join(',')}]`);
       if (checked('unbreakable')) comps.push('unbreakable={}');
       const dmg = c.isDurable ? (Number(val('damage', '0')) || 0) : 0; if (dmg > 0) comps.push(`damage=${Math.floor(dmg)}`);
       if (V.atLeast(pid, '1.21.4')) {
@@ -294,7 +318,7 @@
         F.text('target', '目标选择器', V.selfSel(pid)) + F.text('title', '书名', '指令书') +
         F.text('author', '作者', 'Steve') + F.number('count', '数量', 1, { min: 1, max: 64 }), 2) +
         (V.atLeast(pid, '1.20.5') ? F.text('customName', '物品自定义名称（可选）', '', { optional: true, placeholder: '留空则显示原版“成书”', format: true, hex: V.atLeast(pid, '1.16') }) : ''), { icon: 'book' }) +
-        F.section('书页内容', '用单独一行 --- 分页，每页自动转换为对应版本的文本组件；可使用上方调色盘选择颜色与样式。', F.textarea('pages', '书页文字（单独一行 --- 分页）',
+        F.section('书页内容', '用单独一行 --- 分页，每页自动转换为对应版本的文本组件；选中文字后点调色盘可为片段单独着色。', F.textarea('pages', '书页文字（单独一行 --- 分页）',
           '欢迎翻开这本指令书。\n点击下方按钮即可领取新手礼包。\n---\n第二页：\n可以继续写说明文字，或为其他页码添加按钮。', { rows: 7, format: true, hex: V.atLeast(pid, '1.16'), help: '换行直接回车；≤1.21.4 写 JSON 文本组件（JSON 字符串），1.21.5+ 写结构化 SNBT 组件。' }), { icon: 'book' }) +
         F.section('点击运行指令（指令书）', '为某一页绑定指令：填写按钮文字会在页面末尾追加一个可点击按钮；按钮文字留空则整页文字都可点击。点击时以点击者身份执行指令（需要 OP 权限，单人世界需开启作弊）。',
           rows + F.note('点击事件随版本自动切换：1.21.5+ 为 <code>click_event:{action:"run_command",command:"…"}</code>，1.20.5–1.21.4 及更早为 <code>clickEvent</code>。指令无需写前导 <code>/</code>。', 'info'), { icon: 'chat' });
@@ -309,13 +333,20 @@
     },
     build(pid) {
       const t = val('target', V.selfSel(pid)) || V.selfSel(pid), title = val('title', '未命名') || '未命名', author = val('author', 'Steve') || 'Steve', count = Math.max(1, Math.floor(Number(val('count', '1')) || 1));
-      const pages = val('pages', '').split(/^\s*---\s*$/m).map(s => s.replace(/^\s+|\s+$/g, '')).filter(s => s.length);
-      if (!pages.length) pages.push('');
+      const rawPages = val('pages', ''), bounds = [];
+      const sep = /^[ \t]*---[ \t]*$/gm;
+      let lastPos = 0, sm;
+      while ((sm = sep.exec(rawPages)) !== null) { bounds.push([lastPos, sm.index]); lastPos = sm.index + sm[0].length; }
+      bounds.push([lastPos, rawPages.length]);
+      const pages = bounds.map(([a, b]) => {
+        const seg = rawPages.slice(a, b), lead = seg.length - seg.trimStart().length;
+        return { text: seg.trim(), start: a + lead };
+      }).filter(x => x.text);
+      if (!pages.length) pages.push({ text: '', start: 0 });
       const links = readBookRows(MC.form.root());
-      links.forEach(l => { while (pages.length < l.page) pages.push(''); });
-      const pageFmt = F.fmtSpec('pages');
-      const pageNbt = pages.map((text, i) => {
-        const spec = Object.assign({ text }, pageFmt);
+      links.forEach(l => { while (pages.length < l.page) pages.push({ text: '', start: 0 }); });
+      const pageNbt = pages.map(({ text, start }, i) => {
+        const spec = F.fmtComponent('pages', text, start);
         const mine = links.filter(l => l.page === i + 1);
         const whole = mine.find(l => !l.label);
         if (whole) { spec.click = whole.cmd; spec.hover = whole.hover || ('点击执行：/' + whole.cmd); }
@@ -373,7 +404,7 @@
       }
       const lines = [];
       for (let i = 1; i <= 4; i++) {
-        const spec = Object.assign({ text: val('line' + i, '') }, F.fmtSpec('line' + i));
+        const spec = F.fmtComponent('line' + i, val('line' + i, ''));
         if (i === clickLine && clickCmd) spec.click = clickCmd;
         // ≤1.21.4：JSON 字符串组件；1.21.5+：结构化 SNBT（否则 JSON 串会被当作字面文本）
         lines.push(C.textSnbt(pid, spec));

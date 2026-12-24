@@ -81,8 +81,8 @@
     return s;
   }
 
-  // 文本组件（JSON 字符串或 SNBT）→ { text, fmt, complex }
-  // 颜色与样式回写到对应字段的调色盘状态，输入框始终只保留纯文本。
+  // 文本组件（JSON 字符串或 SNBT）→ { text, segments, fmt, complex }
+  // 把 extra 分段与继承样式展平为相对字符区间，回写调色盘 ranges；输入框只保留纯文本。
   function compToSpec(raw) {
     let v = unquote(raw);
     let spec = null;
@@ -97,17 +97,43 @@
         });
       }
     }
-    if (!spec || typeof spec !== 'object' || spec.text === undefined) return null;
-    const fmt = MC.FormatBar ? MC.FormatBar.normalize(spec) : {};
-    return {
-      text: typeof spec.text === 'string' ? spec.text : String(spec.text),
-      fmt,
-      complex: !!(spec.extra && spec.extra.length) || !!(spec.click || spec.clickEvent || spec.hover || spec.hoverEvent)
-    };
+    if (!spec || typeof spec !== 'object' || (spec.text === undefined && !Array.isArray(spec.extra))) return null;
+    const norm = x => (MC.FormatBar && MC.FormatBar.normalize) ? MC.FormatBar.normalize(x) : {};
+    const segments = [];
+    let len = 0, plain = '', complex = false;
+    function walk(node, inherited) {
+      if (typeof node === 'string') {
+        if (node) { segments.push(Object.assign({ s: len, e: len + node.length }, inherited)); len += node.length; plain += node; }
+        return;
+      }
+      if (!node || typeof node !== 'object') return;
+      if (node.click || node.clickEvent || node.hover || node.hoverEvent) complex = true;
+      const own = Object.assign({}, inherited, norm(node));
+      const t = typeof node.text === 'string' ? node.text : (node.text != null ? String(node.text) : '');
+      if (t) { segments.push(Object.assign({ s: len, e: len + t.length }, own)); len += t.length; plain += t; }
+      if (Array.isArray(node.extra)) node.extra.forEach(x => walk(x, own));
+    }
+    walk(spec, {});
+    return { text: plain, segments, fmt: norm(spec), complex };
   }
 
-  function setFmtState(name, fmt, trigger) {
-    if (MC.FormatBar && MC.FormatBar.setSpec) MC.FormatBar.setSpec(name, fmt || {}, trigger !== false);
+  // 多条文本组件（如 Lore 多行）按分隔符拼接后合并为全局 ranges
+  function partsToSegments(parts, sep) {
+    const out = [];
+    let offset = 0;
+    parts.forEach(p => {
+      (p.segments || []).forEach(s => {
+        const norm = MC.FormatBar ? MC.FormatBar.normalize(s) : {};
+        if (Object.keys(norm).length) out.push(Object.assign({ s: s.s + offset, e: s.e + offset }, norm));
+      });
+      offset += p.text.length + sep.length;
+    });
+    return out;
+  }
+
+  function setFmtState(name, segments, offset, trigger) {
+    if (typeof offset === 'boolean') { trigger = offset; offset = 0; }
+    if (MC.FormatBar && MC.FormatBar.setSegments) MC.FormatBar.setSegments(name, segments || [], offset || 0, trigger !== false);
   }
 
   function setCtrl(el, value) {
@@ -181,7 +207,7 @@
     const form = root(); if (!form) return;
     const enchList = form.querySelector('#ench-rows'); if (enchList) enchList.innerHTML = '';
     const attrList = form.querySelector('#attr-rows'); if (attrList) attrList.innerHTML = '';
-    ['name', 'lore'].forEach(n => setFmtState(n, {}, false));
+    ['name', 'lore'].forEach(n => setFmtState(n, [], 0, false));
   }
 
   function parseGive(next, ctx) {
@@ -190,7 +216,12 @@
     const V = MC.versions;
     if (!V.atLeast(pid, 'legacy-1.7')) {
       if (next.length >= 2) set('target', next[1]);
-      if (next.length >= 3) set('legacyItem', next[2]);
+      if (next.length >= 3) {
+        const id = normId(next[2]);
+        const ok = (MC.pickerRows('legacy_item') || []).some(r => String(r[0]) === id);
+        if (!ok) issues.push('当前版本不存在编号物品 ' + id + '，修改可能无法执行');
+        set('legacyItem', id);
+      }
       if (next.length >= 4) set('count', next[3]);
       [1, 2, 3].forEach(i => used.add(i));
       return { used, issues, complete: true };
@@ -202,9 +233,9 @@
     let itemTok = next[2], count = next[3] || '', suffix = '';
     if (V.isLegacy(pid)) {
       // 1.7.2–1.12.2：give <player> <item> <count> [damage] [NBT]
-      used.add(3);
-      if (next[4] !== undefined) { used.add(4); /* damage 数据值 */ }
-      if (next[5] !== undefined) { used.add(5); suffix = next.slice(5).join(' '); }
+      // 第 3、4、5 段统一由本解析器负责，避免删掉 NBT 后 genericDiff 误报缺失段
+      used.add(3); used.add(4); used.add(5);
+      if (next[5] !== undefined) suffix = next.slice(5).join(' ');
     } else {
       // 1.13+：give <target> <item[NBT|组件]> [count]
       if (next[3] !== undefined) used.add(3);
@@ -213,9 +244,26 @@
     }
 
     const bare = normId(itemTok);
-    const exists = (MC.pickerRows('item') || []).some(r => normId(r[0]) === bare);
-    if (!exists) issues.push('当前版本不存在物品 minecraft:' + bare + '，修改可能无法执行');
-    set('item', 'minecraft:' + bare);
+    if (V.isLegacy(pid)) {
+      const numRows = MC.pickerRows('legacy_item') || [];
+      const nameRows = MC.pickerRows('item') || [];
+      if (/^\d+$/.test(bare)) {
+        const ok = numRows.some(r => String(r[0]) === bare);
+        if (!ok) issues.push('当前版本不存在编号物品 ' + bare + '，修改可能无法执行');
+        set('idMode', 'num');
+        set('legacyItem', bare);
+      } else if ((MC.LEGACY_NAME_TO_ID || {})[bare] && nameRows.some(r => normId(r[0]) === bare)) {
+        set('idMode', 'name');
+        set('item', 'minecraft:' + bare);
+        set('legacyItem', MC.LEGACY_NAME_TO_ID[bare]);
+      } else {
+        issues.push((/^\d+$/.test(bare) ? '当前版本不存在编号物品 ' : '当前版本不存在物品 minecraft:') + bare + '，修改可能无法执行');
+      }
+    } else {
+      const exists = (MC.pickerRows('item') || []).some(r => normId(r[0]) === bare);
+      if (!exists) issues.push('当前版本不存在物品 minecraft:' + bare + '，修改可能无法执行');
+      set('item', 'minecraft:' + bare);
+    }
     set('count', count || '1');
 
     if (!suffix) {
@@ -273,9 +321,8 @@
         const parts = splitTop(String(raw).replace(/^\[|\]$/g, ''), ',').map(compToSpec);
         if (parts.some(p => !p)) { complete = false; return; }
         set('lore', parts.map(p => p.text).join('\n'));
-        const first = JSON.stringify(parts[0].fmt);
-        if (parts.some(p => JSON.stringify(p.fmt) !== first) || parts.some(p => p.complex)) complete = false;
-        else setFmtState('lore', parts[0].fmt, false);
+        setFmtState('lore', partsToSegments(parts, '\n'), 0, false);
+        if (parts.some(p => p.complex)) complete = false;
       };
       if (key === 'display') {
         const inner = val.replace(/^\{|\}$/g, '');
@@ -283,7 +330,7 @@
           const kk = unquote(k);
           if (kk === 'Name') {
             const p = compToSpec(v);
-            if (p) { set('name', p.text); setFmtState('name', p.fmt, false); if (p.complex) complete = false; }
+            if (p) { set('name', p.text); setFmtState('name', p.segments, 0, false); if (p.complex) complete = false; }
             else complete = false;
           } else if (kk === 'Lore') applyLore(v);
           else if (kk === 'color') {
@@ -295,7 +342,7 @@
       }
       if (key === 'custom_name' || key === 'customName') {
         const p = compToSpec(val);
-        if (p) { set('name', p.text); setFmtState('name', p.fmt, false); if (p.complex) complete = false; }
+        if (p) { set('name', p.text); setFmtState('name', p.segments, 0, false); if (p.complex) complete = false; }
         else complete = false;
         return;
       }
@@ -353,10 +400,10 @@
     const fields = FMT_FIELD[ctx.cmdId] || [];
     if (!fields.length || !root()) return;
     const hasFmt = n => !!root().querySelector('[data-fmt-state="' + n + '"]');
-    const put = (name, p) => {
+    const put = (name, p, offset = 0) => {
       if (!fields.includes(name) || !hasFmt(name) || !p) return false;
       set(name, p.text);
-      setFmtState(name, p.fmt, false);
+      setFmtState(name, p.segments, offset, false);
       return true;
     };
     next.forEach((tok, i) => {
@@ -383,13 +430,12 @@
         } else if (key === 'pages' && /^\[/.test(v) && fields.includes('pages')) {
           const first = splitTop(v.replace(/^\[|\]$/g, ''), ',')[0];
           const p = compToSpec(first || '');
-          if (p) { set('pages', p.text); hit = true; }
+          if (p) { set('pages', p.text); setFmtState('pages', p.segments, 0, false); hit = true; }
         } else if (key === 'lore' && /^\[/.test(v) && fields.includes('lore')) {
           const parts = splitTop(v.replace(/^\[|\]$/g, ''), ',').map(compToSpec);
           if (parts.length && parts.every(Boolean)) {
             set('lore', parts.map(p => p.text).join('\n'));
-            const first = JSON.stringify(parts[0].fmt);
-            if (parts.every(p => JSON.stringify(p.fmt) === first)) setFmtState('lore', parts[0].fmt, false);
+            setFmtState('lore', partsToSegments(parts, '\n'), 0, false);
             hit = true;
           }
         }

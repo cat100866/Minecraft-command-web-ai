@@ -86,6 +86,7 @@
   // ── 描述查询 ────────────────────────────────────────────────────────────
   const KIND_META = {
     item:        { list: 'items',        icon: 'sword',    label: '物品' },
+    legacy_item: { list: 'legacy_items', icon: 'box',      label: '编号物品' },
     block:       { list: 'blocks',       icon: 'block',    label: '方块' },
     entity:      { list: 'entities',     icon: 'creeper',  label: '实体' },
     effect:      { list: 'effects',      icon: 'spark',    label: '状态效果' },
@@ -108,7 +109,8 @@
     if (idx[kind]) return idx[kind];
     const meta = KIND_META[kind]; if (!meta) return null;
     const map = new Map();
-    const rows = kind === 'sound' ? D.sounds.map(s => [s, s, s, '']) : (kind === 'dialog' ? EXTRA.dialog : (D[meta.list] || []));
+    const rows = kind === 'legacy_item' ? (MC.LEGACY_ITEMS || []) :
+      (kind === 'sound' ? D.sounds.map(s => [s, s, s, '']) : (kind === 'dialog' ? EXTRA.dialog : (D[meta.list] || [])));
     rows.forEach(r => map.set(String(r[0]), r));
     idx[kind] = { map, rows, meta };
     return idx[kind];
@@ -209,6 +211,7 @@
     const table = MC.OPTION_SINCE && MC.OPTION_SINCE[kind];
     if (table && Object.prototype.hasOwnProperty.call(table, id)) return table[id];
     if (kind === 'item') return ITEM_SINCE[id] || '';
+    if (kind === 'legacy_item') { const r = lookup('legacy_item', id); return r ? r[3] : ''; }
     if (kind === 'potion') return POTION_SINCE[id] || '';
     if (kind === 'block') return blockSince(id);
     if (kind === 'attribute') return ATTR_SINCE[id] || '';
@@ -219,6 +222,7 @@
   MC.pickerSince = function (kind, row) {
     const id = String(row && row[0] || '');
     const since = sinceFor(kind, id);
+    if (kind === 'legacy_item') return since && since !== '1.0' ? since : '';
     // 基线 1.14 无法区分“旧版已有”和“1.14 新增”，不显示角标；之后的版本都准确标注。
     return since && since !== VERSION_BASELINE ? since : '';
   };
@@ -250,6 +254,14 @@
       };
     }
     const row = lookup(kind, raw);
+    if (row && kind === 'legacy_item') {
+      const num = '#' + row[0], nameZh = row[1], nameEn = row[2] || row[4] || '';
+      return {
+        zh: enMode ? (nameEn + ' · ' + num) : (nameZh + ' · ' + num),
+        id: enMode ? (row[4] + ' · ' + num) : (num + ' · ' + row[4]),
+        en: nameEn, glyph: tileHtml('item', row[4]), empty: false, raw: row[0]
+      };
+    }
     if (row) {
       const id = kind === 'sound' ? raw.replace(/^minecraft:/, '') : 'minecraft:' + row[0];
       const pretty = String(row[0]).replace(/[_\/]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
