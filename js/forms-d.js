@@ -51,6 +51,9 @@
           F.text('target', '目标', '@s', { mono: true, help: 'block 填坐标（~ ~ ~）；entity 填选择器（@s / @e[type=chest_minecart,limit=1]）；storage 填命名空间 ID（如 test:data）。' }), 2) +
         F.grid(F.text('path', 'NBT 路径', 'Pos', { mono: true, placeholder: '例如 Pos、Inventory[0].Count、foo.bar', help: 'modify / remove 必填；get 可留空读取全部。' }) +
           F.number('scale', '数值倍率（get，可选）', 1, { step: 0.1, help: '仅当路径结果为数字时有效；为 1 时省略。' }), 2), { icon: 'chip' }) +
+        F.section('实体专属路径（可选）', '选择实体类型后，可从该实体的专属 NBT 字段中挑一个填入路径；点字段右侧的 &gt; 查看用途说明。',
+          F.picker('entity', 'entType', '实体类型（用于路径补全）', 'minecraft:zombie', { optional: true, badge: MC.pickerRows('entity').length + ' 种实体' }) +
+          `<div id="entpath-box" class="entf-box"></div>`, { icon: 'layers' }) +
         F.section('写入与修改', '根据操作填写对应字段：merge 填 NBT；modify 选择修改方式与来源；其余留空即可。',
           F.textarea('nbt', 'NBT 复合标签（merge）', V.atLeast(pid, '1.21.5') ? "{CustomName:{text:'宝箱'}}" : '{CustomName:\'{"text":"宝箱"}\'}', { mono: true, rows: 2, placeholder: '{foo:1,bar:"text"}', help: V.atLeast(pid, '1.21.5') ? '1.21.5+ 的文本组件为结构化 SNBT，不再写 JSON 字符串。' : '1.21.4 及更早的 CustomName 为 JSON 文本组件字符串。' }) +
           F.grid(F.select('mop', 'modify 方式', ops, 'set') +
@@ -58,6 +61,18 @@
           F.grid(F.select('source', 'modify 值来源', [{ v: 'value', l: 'value · 直接 SNBT 值' }, { v: 'from_block', l: 'from block · 方块 NBT' }, { v: 'from_entity', l: 'from entity · 实体 NBT' }, { v: 'from_storage', l: 'from storage · 命令存储' }], 'value') +
             F.text('value', 'value 值 / 来源目标', '5', { mono: true, help: 'value 方式填 SNBT（如 5、"text"、{a:1}）；from_* 方式填坐标、选择器或存储 ID。' }), 2) +
           F.text('srcPath', '来源路径（from_*）', 'Pos', { mono: true, optional: true }), { icon: 'wand' });
+    },
+    afterRender(rootEl) {
+      if (!rootEl.querySelector('#entpath-box')) return;
+      MC.EntFields.bind(rootEl);
+      const pid = MC.App.state.pid;
+      const entInput = rootEl.querySelector('[name="entType"]');
+      const refresh = () => MC.EntFields.refreshPaths(rootEl, pid, entInput ? entInput.value : '');
+      refresh();
+      if (entInput) {
+        entInput.addEventListener('change', refresh);
+        entInput.addEventListener('input', refresh);
+      }
     },
     build(pid) {
       const act = val('act', 'get'), dtype = val('dtype', 'entity'), target = val('target', '@s') || '@s', path = val('path', ''), scale = float(val('scale', '1'), 1);

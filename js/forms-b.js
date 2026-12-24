@@ -50,9 +50,23 @@
         F.picker('item', 'mainhand', '主手', '', { optional: true }) + F.picker('item', 'offhand', '副手', '', { optional: true }) +
         F.picker('item', 'head', '头盔', '', { optional: true }) + F.picker('item', 'chest', '胸甲', '', { optional: true }) +
         F.picker('item', 'legs', '护腿', '', { optional: true }) + F.picker('item', 'feet', '靴子', '', { optional: true }) + `</div>`;
+      const entf = `<section class="form-section"><div class="fs-head"><div class="fs-icon">${MC.icon ? MC.icon('layers', 18) : ''}</div><div><h3>实体专属属性</h3><p>随所选实体自动列出该实体的特有 NBT 字段；点字段右侧的 &gt; 可展开说明。</p></div></div><div class="fs-body"><div id="entf-box" class="entf-box"></div></div></section>`;
       return F.section('实体与位置', '先选择生物，再决定它出现在哪里。', basic, { icon: 'creeper' }) +
         F.section('状态标记', '勾选后写入对应的 NBT 布尔字段。', flags, { icon: 'spark' }) +
+        (leg ? '' : entf) +
         F.section('手持与装备', '留空的槽位保持为空；装备对僵尸、骷髅、盔甲架、玩家模型等可穿戴实体生效。', hand, { icon: 'sword' });
+    },
+    afterRender(rootEl) {
+      if (!rootEl.querySelector('#entf-box')) return;
+      MC.EntFields.bind(rootEl);
+      const pid = MC.App.state.pid;
+      const entInput = rootEl.querySelector('[name="entity"]');
+      const refresh = () => MC.EntFields.refresh(rootEl, pid, entInput ? entInput.value : '');
+      refresh();
+      if (entInput) {
+        entInput.addEventListener('change', refresh);
+        entInput.addEventListener('input', refresh);
+      }
     },
     build(pid) {
       const ent = C.entity(val('entity', 'minecraft:zombie') || 'minecraft:zombie', pid), pos = coords('pos', '~ ~ ~');
@@ -80,6 +94,8 @@
           n.push(`ArmorItems:[${it(slots[5])},${it(slots[4])},${it(slots[3])},${it(slots[2])}]`);
         }
       }
+      const entfNbt = MC.EntFields ? MC.EntFields.buildNbt(pid, val('entity', 'minecraft:zombie')) : '';
+      if (entfNbt) n.push(entfNbt);
       const extra = val('extra', '').replace(/^\{|\}$/g, '').replace(/,\s*$/, ''); if (extra) n.push(extra);
       return `/summon ${ent} ${pos}${n.length ? ' {' + n.join(',') + '}' : ''}`;
     }

@@ -1640,5 +1640,13 @@
   "下划线": "Underlined",
   "中划线": "Strikethrough",
   "乱码": "Obfuscated",
+  "实体专属属性": "Entity-specific fields",
+  "随所选实体自动列出该实体的特有 NBT 字段；点字段右侧的 > 可展开说明。": "Lists the NBT fields unique to the selected entity; click the > next to a field to expand its description.",
+  "实体专属路径（可选）": "Entity-specific paths (optional)",
+  "选择实体类型后，可从该实体的专属 NBT 字段中挑一个填入路径；点字段右侧的 > 查看用途说明。": "Pick an entity type to choose from its unique NBT fields and fill one into the path; click the > next to a field to read what it does.",
+  "查看说明": "Details",
+  "该实体在此版本没有可单独配置的专属字段。": "This entity has no separately configurable fields in this version.",
+  "该实体在此版本没有专属字段。": "This entity has no specific fields in this version.",
+  "可填入路径的字段": "Fields usable as a path",
 };
 })();
