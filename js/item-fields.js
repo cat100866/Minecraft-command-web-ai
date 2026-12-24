@@ -20,6 +20,9 @@
     max_stack_size: {},
   };
 
+  // 已知的数值范围约束（来自服务端实测）
+  const RANGE = { speed_multiplier: [0, 1] };
+
   function isEn() { return !!(MC.I18n && MC.I18n.lang === 'en'); }
   function labelOf(x) { return isEn() ? (x.en || x.label) : x.label; }
   function noteOf(x) { return isEn() ? (x.noteEn || x.note) : x.note; }
@@ -91,7 +94,9 @@
     } else if (f.type === 'int') {
       ctrl = `<input type="number" class="inp mono" name="${name}" step="1" inputmode="numeric">`;
     } else if (f.type === 'float') {
-      ctrl = `<input type="number" class="inp mono" name="${name}" step="0.01" inputmode="decimal">`;
+      const rng = RANGE[f.k];
+      const a = rng ? ` min="${rng[0]}" max="${rng[1]}"` : '';
+      ctrl = `<input type="number" class="inp mono" name="${name}" step="0.01" inputmode="decimal"${a}>`;
     } else if (f.type === 'snbt') {
       ctrl = `<input type="text" class="inp mono" name="${name}" placeholder="如 {a:1} 或 [I;0,0,0,0]" autocomplete="off">`;
     } else {
@@ -237,6 +242,8 @@
       }
     });
     if (!parts.length) return null;
+    // 1.21+ 的 tool 组件必须带 rules 键，否则服务端报 No key rules
+    if (cid === 'tool' && !parts.some(x => x.indexOf('rules:') === 0)) parts.push('rules:[]');
     return '{' + parts.join(',') + '}';
   }
 
