@@ -492,8 +492,11 @@ textarea.inp { resize: vertical; min-height: 62px; line-height: 1.6; }
 .fmt-title { font-size: 10.5px; font-weight: 700; color: var(--dim); flex: none; }
 .fmt-colors, .fmt-styles { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
 .fmt-color { width: 18px; height: 18px; border-radius: 5px; border: 1px solid rgba(255, 255, 255, .24); background: var(--swatch); cursor: pointer; padding: 0; flex: none; transition: transform .1s; }
+.fmt-default { background: linear-gradient(135deg, #24332c 44%, #d8e7de 45%, #d8e7de 55%, #24332c 56%); }
+.fmt-color.active { outline: 2px solid var(--accent); outline-offset: 1px; box-shadow: 0 0 0 3px var(--accent-soft); }
 .fmt-color:hover, .fmt-btn:hover { transform: translateY(-1px); border-color: var(--accent); }
 .fmt-btn { min-width: 22px; height: 20px; padding: 0 5px; border-radius: 5px; border: 1px solid var(--line); background: rgba(255, 255, 255, .05); color: #e6f1ea; font: 700 11px var(--mono); cursor: pointer; flex: none; }
+.fmt-btn.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .fmt-b { font-weight: 900; } .fmt-i { font-style: italic; } .fmt-u { text-decoration: underline; } .fmt-s { text-decoration: line-through; }
 .fmt-k { letter-spacing: -1px; opacity: .9; }
 .fmt-hex-wrap { display: inline-flex; align-items: center; height: 20px; cursor: pointer; }

@@ -57,7 +57,7 @@
     build(pid) {
       const ent = C.entity(val('entity', 'minecraft:zombie') || 'minecraft:zombie', pid), pos = coords('pos', '~ ~ ~');
       const n = [];
-      const name = val('name', ''); if (name) n.push(`CustomName:${C.textSnbt(pid, { text: name })}`);
+      const name = val('name', ''); if (name) n.push(`CustomName:${F.fmtText(pid, 'name', name)}`);
       const tags = val('tags', '').split(/[,，\s]+/).filter(Boolean); if (tags.length) n.push(`Tags:[${tags.map(t => C.snbt(pid, t)).join(',')}]`);
       if (checked('noai')) n.push('NoAI:1b');
       if (checked('silent')) n.push('Silent:1b');

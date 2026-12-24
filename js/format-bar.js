@@ -1,124 +1,140 @@
-/* 原版 § 文本格式工具栏：颜色 / 粗体 / 斜体 / 下划线 / 中划线 / 乱码 ----------------
-   工具栏把 § 码写入输入框；生成指令时由 commands.js 的 C.expandCodes 展开为真正的
-   文本组件（1.8+ 为 JSON 字符串，1.21.5+ 为结构化 SNBT），因此不依赖客户端是否
-   解析 JSON 内的 § 码。1.7.2 告示牌仅纯文本，§ 码直接保留在原版 NBT 中。 */
+/* 原版文本调色盘：颜色 / 粗体 / 斜体 / 下划线 / 中划线 / 乱码 --------------------
+   工具栏只维护状态（保存在 [data-fmt-state] 的 JSON 中），输入框始终只放纯文本。
+   生成指令时由 commands.js 的 F.fmtText 直接写入文本组件的 color / bold /
+   italic / underlined / strikethrough / obfuscated 字段：
+   1.21.4 及以前写 JSON 字符串组件，1.21.5+ 写结构化 SNBT 组件。
+   1.7.2 告示牌不加载此工具栏，保持纯文本 NBT。 */
 (function () {
   const MC = window.MC = window.MC || {};
-  const HEX = {
-    '0':'#000000','1':'#0000aa','2':'#00aa00','3':'#00aaaa','4':'#aa0000','5':'#aa00aa','6':'#ffaa00','7':'#aaaaaa',
-    '8':'#555555','9':'#5555ff','a':'#55ff55','b':'#55ffff','c':'#ff5555','d':'#ff55ff','e':'#ffff55','f':'#ffffff'
-  };
-  const STYLE = { k:'fmt-obf', l:'fmt-b', m:'fmt-s', n:'fmt-u', o:'fmt-i' };
+  const STYLES = ['bold', 'italic', 'underlined', 'strikethrough', 'obfuscated'];
+  const STYLE_CLASS = { bold: 'fmt-b', italic: 'fmt-i', underlined: 'fmt-u', strikethrough: 'fmt-s', obfuscated: 'fmt-obf' };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-  // 把含 § 码的文本渲染为网页预览
-  function renderText(text) {
+  function colorHex(color) {
+    if (!color) return '';
+    if (/^#[0-9a-fA-F]{6}$/.test(color)) return color.toLowerCase();
+    const row = (MC.F && MC.F.COLORS || []).find(c => c[0] === color);
+    return row ? row[2] : '';
+  }
+
+  // 规范化工具栏状态，防止脏字段进入文本组件
+  function normalize(spec) {
+    const out = {};
+    if (!spec || typeof spec !== 'object') return out;
+    const c = spec.color;
+    if (typeof c === 'string' && (colorHex(c) || /^#[0-9a-fA-F]{6}$/.test(c))) out.color = c;
+    STYLES.forEach(k => { if (spec[k] === true || spec[k] === 1 || spec[k] === '1b') out[k] = true; });
+    return out;
+  }
+
+  function stateInput(name) {
+    const form = document.getElementById('form-fields');
+    return form ? form.querySelector('[data-fmt-state="' + name + '"]') : null;
+  }
+
+  function specOf(name) {
+    const el = stateInput(name);
+    if (!el) return {};
+    try { return normalize(JSON.parse(el.value || '{}')); } catch (e) { return {}; }
+  }
+
+  // 按调色盘状态渲染网页预览
+  function renderText(text, spec) {
     const s = String(text == null ? '' : text);
-    let html = '', style = '', color = '', htmlTmp = '';
-    const flush = () => {
-      if (htmlTmp) {
-        html += `<span${style ? ' class="' + style.trim() + '"' : ''}${color ? ' style="color:' + color + '"' : ''}>${esc(htmlTmp)}</span>`;
-        htmlTmp = '';
-      }
-    };
-    for (let i = 0; i < s.length; i++) {
-      if (s[i] === '§' && i + 1 < s.length) {
-        const c = s[i + 1].toLowerCase();
-        if (HEX[c]) { flush(); color = HEX[c]; i++; continue; }
-        if (STYLE[c]) { flush(); style = (style.replace(/\bfmt-\S+/g, '') + ' ' + STYLE[c]).trim(); i++; continue; }
-        if (c === 'r') { flush(); style = ''; color = ''; i++; continue; }
-        if (c === 'x') {
-          const m = /^§x(§[0-9a-f]§[0-9a-f]§[0-9a-f]§[0-9a-f]§[0-9a-f]§[0-9a-f])/i.exec(s.slice(i));
-          if (m) { flush(); color = '#' + m[1].replace(/§/gi, ''); i += 13; continue; }
-        }
-      }
-      htmlTmp += s[i];
+    const st = normalize(spec);
+    const cls = STYLES.filter(k => st[k]).map(k => STYLE_CLASS[k]).join(' ');
+    const hex = colorHex(st.color);
+    const attrs = (cls ? ' class="' + cls + '"' : '') + (hex ? ' style="color:' + hex + '"' : '');
+    if (!s.trim()) return '<span class="fmt-preview-empty">—</span>';
+    return s.split(/\r?\n/).map(line => `<span${attrs}>${esc(line || ' ')}</span>`).join('<br>');
+  }
+
+  function syncBar(bar, spec) {
+    if (!bar) return;
+    const st = normalize(spec);
+    const state = bar.querySelector('[data-fmt-state]');
+    if (state) state.value = JSON.stringify(st);
+    bar.querySelectorAll('[data-fmt-color]').forEach(btn => {
+      const key = btn.dataset.fmtColor;
+      const on = key ? st.color === key : !st.color;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    bar.querySelectorAll('[data-fmt-style]').forEach(btn => {
+      const on = !!st[btn.dataset.fmtStyle];
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    const hex = bar.querySelector('[data-fmt-hex]');
+    if (hex && /^#[0-9a-fA-F]{6}$/.test(st.color || '')) hex.value = st.color;
+    const body = bar.querySelector('[data-fmt-preview-body]');
+    const input = bar.parentElement && bar.parentElement.querySelector('[data-fmt-input]');
+    if (body) body.innerHTML = renderText(input ? input.value : '', st);
+  }
+
+  // spec 为 null 时读取当前状态；trigger 为 true 时通知表单重建指令
+  function setSpec(name, spec, trigger) {
+    const bar = stateInput(name);
+    if (!bar) return null;
+    const next = spec === null ? specOf(name) : normalize(spec);
+    syncBar(bar.closest('[data-fmt-bar]'), next);
+    if (trigger) {
+      bar.dispatchEvent(new Event('input', { bubbles: true }));
+      bar.dispatchEvent(new Event('change', { bubbles: true }));
     }
-    flush();
-    return html || '<span class="fmt-preview-empty">—</span>';
+    return next;
   }
 
-  function codeOfHex(hex) {
-    const h = String(hex || '').replace('#', '');
-    if (!/^[0-9a-fA-F]{6}$/.test(h)) return '';
-    return '§x' + h.toLowerCase().split('').map(c => '§' + c).join('');
-  }
-
-  // 记住最近一次「包裹选中文字」的范围，便于连续叠加多种格式
-  let lastRange = null;
-  function resetRange() { lastRange = null; }
-
-  function apply(input, code) {
-    if (!input || !code) return;
-    const val = String(input.value || '');
-    const start = input.selectionStart == null ? val.length : input.selectionStart;
-    const end = input.selectionEnd == null ? start : input.selectionEnd;
-    const sel = val.slice(start, end);
-    let nextVal, pos, range = null;
-
-    if (sel) {
-      const insert = code === '§r' ? sel + '§r' : code + sel + '§r';
-      nextVal = val.slice(0, start) + insert + val.slice(end);
-      pos = start + insert.length;
-      if (code !== '§r') range = { input, start: start + code.length, end: start + code.length + sel.length };
-    } else if (code !== '§r' && lastRange && lastRange.input === input &&
-               lastRange.start >= 0 && lastRange.end <= val.length) {
-      // 连续点击样式：把新样式码插到上次选中文本的开头，与已有样式叠加
-      nextVal = val.slice(0, lastRange.start) + code + val.slice(lastRange.start);
-      pos = lastRange.start + code.length;
-      range = { input, start: pos, end: lastRange.end + code.length };
-    } else {
-      nextVal = val.slice(0, start) + code + val.slice(end);
-      pos = start + code.length;
-      if (code === '§r') resetRange();
-    }
-
-    input.value = nextVal;
-    try { input.focus({ preventScroll: true }); input.setSelectionRange(pos, pos); } catch (e) { /* ignore */ }
-    lastRange = range;
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-    updatePreview(input);
-  }
-
-  function updatePreview(input) {
+  function updatePreview(rootEl, input) {
     if (!input || !input.matches('[data-fmt-input]')) return;
-    const bar = input.closest('.field').querySelector('[data-fmt-preview]');
+    const bar = input.closest('.field') && input.closest('.field').querySelector('[data-fmt-bar]');
     if (!bar) return;
     const body = bar.querySelector('[data-fmt-preview-body]');
-    if (body) body.innerHTML = renderText(input.value);
+    if (body) body.innerHTML = renderText(input.value, specOf(input.name));
   }
 
   function bind(root) {
     if (!root || root.dataset.fmtBound === '1') return;
     root.dataset.fmtBound = '1';
-    let applying = false;
-    // 阻止 mousedown 默认行为，保证点击工具栏时输入框选区不丢失
+    // 阻止按钮抢走输入框焦点，仅用于不依赖选区的调色盘同样保持焦点稳定
     root.addEventListener('mousedown', e => {
-      if (e.target.closest('[data-fmt-bar] [data-fmt], [data-fmt-bar] .fmt-hex')) e.preventDefault();
+      if (e.target.closest('[data-fmt-bar] button')) e.preventDefault();
     });
     root.addEventListener('click', e => {
-      const btn = e.target.closest('[data-fmt]');
-      if (!btn || !btn.closest('[data-fmt-bar]')) return;
-      const name = btn.dataset.fmtName;
-      const input = root.querySelector('[data-fmt-input][name="' + name + '"]');
-      applying = true;
-      try { apply(input, btn.dataset.fmt); } finally { applying = false; }
+      const bar = e.target.closest('[data-fmt-bar]');
+      if (!bar) return;
+      const name = bar.dataset.fmtBar;
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      const st = specOf(name);
+      if (btn.hasAttribute('data-fmt-color')) {
+        const color = btn.dataset.fmtColor;
+        if (!color) delete st.color;
+        else if (st.color === color) delete st.color;
+        else st.color = color;
+        setSpec(name, st, true);
+      } else if (btn.hasAttribute('data-fmt-style')) {
+        const key = btn.dataset.fmtStyle;
+        if (st[key]) delete st[key]; else st[key] = true;
+        setSpec(name, st, true);
+      } else if (btn.hasAttribute('data-fmt-reset')) {
+        setSpec(name, {}, true);
+      }
     });
     root.addEventListener('input', e => {
-      if (e.target.matches('[data-fmt-hex]')) {
-        const name = e.target.dataset.fmtHex;
-        const input = root.querySelector('[data-fmt-input][name="' + name + '"]');
-        applying = true;
-        try { apply(input, codeOfHex(e.target.value)); } finally { applying = false; }
+      const t = e.target;
+      if (t.matches('[data-fmt-hex]')) {
+        const name = t.dataset.fmtHex;
+        const st = specOf(name);
+        st.color = t.value;
+        setSpec(name, st, true);
         return;
       }
-      if (!applying && e.target.matches('[data-fmt-input]')) resetRange();
-      updatePreview(e.target);
+      if (t.matches('[data-fmt-input]')) updatePreview(root, t);
     });
-    root.addEventListener('change', e => updatePreview(e.target));
-    root.querySelectorAll('[data-fmt-input]').forEach(updatePreview);
+    root.addEventListener('change', e => updatePreview(root, e.target));
+    root.querySelectorAll('[data-fmt-bar]').forEach(bar => syncBar(bar, specOf(bar.dataset.fmtBar)));
   }
 
-  MC.FormatBar = { bind, renderText, apply, codeOfHex };
+  MC.FormatBar = { bind, renderText, specOf, setSpec, syncBar, colorHex, normalize };
 })();

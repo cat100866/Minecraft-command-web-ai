@@ -81,8 +81,9 @@
     return s;
   }
 
-  // 文本组件（JSON 字符串或 SNBT）→ 带 § 码的可编辑纯文本
-  function compToCodes(raw) {
+  // 文本组件（JSON 字符串或 SNBT）→ { text, fmt, complex }
+  // 颜色与样式回写到对应字段的调色盘状态，输入框始终只保留纯文本。
+  function compToSpec(raw) {
     let v = unquote(raw);
     let spec = null;
     if (v.startsWith('{')) {
@@ -96,22 +97,17 @@
         });
       }
     }
-    if (!spec || typeof spec !== 'object') return unquote(raw);
-    const byColor = {};
-    Object.keys(MC.C.CODE_COLORS).forEach(c => { byColor[MC.C.CODE_COLORS[c]] = '§' + c; });
-    const byStyle = {};
-    Object.keys(MC.C.CODE_STYLES).forEach(c => { byStyle[MC.C.CODE_STYLES[c]] = '§' + c; });
-    let code = '';
-    if (spec.color) {
-      if (byColor[spec.color]) code += byColor[spec.color];
-      else if (/^#[0-9a-fA-F]{6}$/.test(spec.color)) code += MC.FormatBar.codeOfHex(spec.color);
-    }
-    ['obfuscated', 'bold', 'strikethrough', 'underlined', 'italic'].forEach(k => {
-      if (spec[k] === true || spec[k] === '1b' || spec[k] === 1) code += byStyle[k] || '';
-    });
-    let text = typeof spec.text === 'string' ? spec.text : '';
-    if (Array.isArray(spec.extra)) text += spec.extra.map(compToCodes).join('');
-    return (code ? code + text + '§r' : text);
+    if (!spec || typeof spec !== 'object' || spec.text === undefined) return null;
+    const fmt = MC.FormatBar ? MC.FormatBar.normalize(spec) : {};
+    return {
+      text: typeof spec.text === 'string' ? spec.text : String(spec.text),
+      fmt,
+      complex: !!(spec.extra && spec.extra.length) || !!(spec.click || spec.clickEvent || spec.hover || spec.hoverEvent)
+    };
+  }
+
+  function setFmtState(name, fmt, trigger) {
+    if (MC.FormatBar && MC.FormatBar.setSpec) MC.FormatBar.setSpec(name, fmt || {}, trigger !== false);
   }
 
   function setCtrl(el, value) {
@@ -185,6 +181,7 @@
     const form = root(); if (!form) return;
     const enchList = form.querySelector('#ench-rows'); if (enchList) enchList.innerHTML = '';
     const attrList = form.querySelector('#attr-rows'); if (attrList) attrList.innerHTML = '';
+    ['name', 'lore'].forEach(n => setFmtState(n, {}, false));
   }
 
   function parseGive(next, ctx) {
@@ -272,23 +269,37 @@
         });
         return;
       }
+      const applyLore = raw => {
+        const parts = splitTop(String(raw).replace(/^\[|\]$/g, ''), ',').map(compToSpec);
+        if (parts.some(p => !p)) { complete = false; return; }
+        set('lore', parts.map(p => p.text).join('\n'));
+        const first = JSON.stringify(parts[0].fmt);
+        if (parts.some(p => JSON.stringify(p.fmt) !== first) || parts.some(p => p.complex)) complete = false;
+        else setFmtState('lore', parts[0].fmt, false);
+      };
       if (key === 'display') {
         const inner = val.replace(/^\{|\}$/g, '');
         splitTop(inner, ',').map(p => splitFirst(p, ':')).forEach(([k, v]) => {
           const kk = unquote(k);
-          if (kk === 'Name') set('name', compToCodes(v));
-          else if (kk === 'Lore') {
-            const lines = splitTop(v.replace(/^\[|\]$/g, ''), ',').map(compToCodes);
-            set('lore', lines.join('\n'));
-          } else if (kk === 'color') {
+          if (kk === 'Name') {
+            const p = compToSpec(v);
+            if (p) { set('name', p.text); setFmtState('name', p.fmt, false); if (p.complex) complete = false; }
+            else complete = false;
+          } else if (kk === 'Lore') applyLore(v);
+          else if (kk === 'color') {
             set('useDye', true);
             set('dyeColor', MC._rows.colorInt(String(unquote(v))) ? '#' + Number(unquote(v)).toString(16).padStart(6, '0') : '#ff5555');
           }
         });
         return;
       }
-      if (key === 'custom_name' || key === 'customName') { set('name', compToCodes(val)); return; }
-      if (key === 'lore') { set('lore', splitTop(val.replace(/^\[|\]$/g, ''), ',').map(compToCodes).join('\n')); return; }
+      if (key === 'custom_name' || key === 'customName') {
+        const p = compToSpec(val);
+        if (p) { set('name', p.text); setFmtState('name', p.fmt, false); if (p.complex) complete = false; }
+        else complete = false;
+        return;
+      }
+      if (key === 'lore') { applyLore(val); return; }
       if (key === 'Unbreakable' || key === 'unbreakable') { set('unbreakable', /^(1|true|1b|\{\})$/i.test(val)); return; }
       if (key === 'damage') { set('damage', unquote(val)); return; }
       if (key === 'Potion') { set('potion', unquote(val).replace(/^minecraft:/, '')); return; }
@@ -332,6 +343,61 @@
     return { used, issues, complete };
   }
 
+  // 其他带调色盘字段的命令：把编辑后的文本组件同步回纯文本输入框与调色盘状态
+  const FMT_FIELD = {
+    tellraw: ['text'], title: ['text'], summon: ['name'], itemmodel: ['name'],
+    book: ['customName', 'pages'], sign: ['line1', 'line2', 'line3', 'line4']
+  };
+
+  function syncTextComponents(next, ctx, used) {
+    const fields = FMT_FIELD[ctx.cmdId] || [];
+    if (!fields.length || !root()) return;
+    const hasFmt = n => !!root().querySelector('[data-fmt-state="' + n + '"]');
+    const put = (name, p) => {
+      if (!fields.includes(name) || !hasFmt(name) || !p) return false;
+      set(name, p.text);
+      setFmtState(name, p.fmt, false);
+      return true;
+    };
+    next.forEach((tok, i) => {
+      if (i === 0 || used.has(i) || !/[{\[]/.test(tok)) return;
+      const direct = compToSpec(tok);
+      if (direct) {
+        const name = fields.find(f => f !== 'pages' && $el(f) && String($el(f).value) === direct.text) ||
+          (fields.length === 1 ? fields[0] : null);
+        if (name && put(name, direct)) used.add(i);
+        return;
+      }
+      const inner = tok.replace(/^['"]?[{[]/, '').replace(/[\]}]['"]?$/, '');
+      let hit = false;
+      splitTop(inner, ',').map(p => splitFirst(p, ':')).forEach(([k, v]) => {
+        const key = unquote(k).replace(/^"|"$/g, '');
+        if ((key === 'CustomName' || key === 'custom_name' || key === 'Name') && fields.includes('name')) {
+          if (put('name', compToSpec(v))) hit = true;
+        } else if (/^Text[1-4]$/.test(key) && fields.includes('line' + key[4])) {
+          if (put('line' + key[4], compToSpec(v))) hit = true;
+        } else if (key === 'messages' && /^\[/.test(v) && ctx.cmdId === 'sign') {
+          splitTop(v.replace(/^\[|\]$/g, ''), ',').forEach((part, idx) => {
+            if (put('line' + (idx + 1), compToSpec(part))) hit = true;
+          });
+        } else if (key === 'pages' && /^\[/.test(v) && fields.includes('pages')) {
+          const first = splitTop(v.replace(/^\[|\]$/g, ''), ',')[0];
+          const p = compToSpec(first || '');
+          if (p) { set('pages', p.text); hit = true; }
+        } else if (key === 'lore' && /^\[/.test(v) && fields.includes('lore')) {
+          const parts = splitTop(v.replace(/^\[|\]$/g, ''), ',').map(compToSpec);
+          if (parts.length && parts.every(Boolean)) {
+            set('lore', parts.map(p => p.text).join('\n'));
+            const first = JSON.stringify(parts[0].fmt);
+            if (parts.every(p => JSON.stringify(p.fmt) === first)) setFmtState('lore', parts[0].fmt, false);
+            hit = true;
+          }
+        }
+      });
+      if (hit) used.add(i);
+    });
+  }
+
   const parsers = { give: parseGive };
 
   function apply(raw, ctx) {
@@ -351,7 +417,8 @@
       (r.issues || []).forEach(x => issues.push(x));
       fullyParsed = !!r.complete;
     }
-    genericDiff(prev, next, parser ? used : null, issues);
+    syncTextComponents(next, ctx, used);
+    genericDiff(prev, next, used, issues);
 
     if (MC.App && MC.App.rebuild) MC.App.rebuild();
     const out = (MC.App && MC.App.lastCmd) || '';
@@ -360,5 +427,5 @@
     return { ok: issues.length === 0, reason: issues[0] || '', detail: issues.join('；') };
   }
 
-  MC.Reverse = { tokenize, normCmd, compToCodes, apply, setCtrl };
+  MC.Reverse = { tokenize, normCmd, compToSpec, setFmtState, syncTextComponents, apply, setCtrl };
 })();

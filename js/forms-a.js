@@ -91,9 +91,9 @@
       const d = F.picker('item', 'item', '选择物品', 'minecraft:diamond_sword', { badge: '中 / 英搜索', help: `支持中文名、English Name 与物品 ID 搜索；当前版本可用 ${itemCount.toLocaleString()} 件物品（已按版本过滤）。` });
       const quality = F.grid(
         F.number('count', '数量', 1, { min: 1, max: 6400, step: 1, help: modern ? '超出堆叠上限时指令会报错；可使用 /give 的分次给予。' : '1–64 为常规堆叠。' }) +
-        F.text('name', '自定义名称', '', { placeholder: '例如：Excalibur（留空则不改名）', format: true, hex: V.atLeast(pid, '1.16'), help: '支持上方原版格式工具（颜色 / 粗体 / 斜体 / 下划线 / 中划线 / 乱码）；自动转换为文本组件。' }),
+        F.text('name', '自定义名称', '', { placeholder: '例如：Excalibur（留空则不改名）', format: true, hex: V.atLeast(pid, '1.16'), help: '用上方调色盘选择颜色与样式（粗体 / 斜体 / 下划线 / 中划线 / 乱码）；输入框只填纯文本，生成时写入文本组件。' }),
         2) +
-        F.textarea('lore', '物品描述（Lore）', '', { rows: 2, placeholder: '每行一条描述，例如：\n传说中被选中的剑\n攻击力 +5', format: true, hex: V.atLeast(pid, '1.16'), help: '每行文字生成一条 Lore；支持上方原版格式工具。' });
+        F.textarea('lore', '物品描述（Lore）', '', { rows: 2, placeholder: '每行一条描述，例如：\n传说中被选中的剑\n攻击力 +5', format: true, hex: V.atLeast(pid, '1.16'), help: '每行文字生成一条 Lore；用上方调色盘选择颜色与样式。' });
       const defEnchList = MC.pickerRows('enchant').map(r => r[0]);
       const swordEnch = (MC.ITEM_ENCHS && MC.ITEM_ENCHS['diamond_sword']) || [];
       const defEnch = (defEnchList.includes('sharpness') && swordEnch.includes('sharpness')) ? 'sharpness' :
@@ -189,8 +189,8 @@
         if (enchField) n.push(enchField);
         if (name || lore.length || (dyeOn && dye !== null)) {
           const disp = [];
-          if (name) disp.push(`Name:${C.textSnbt(pid, { text: name })}`);
-          if (lore.length) disp.push(`Lore:[${lore.map(l => C.textSnbt(pid, { text: l })).join(',')}]`);
+          if (name) disp.push(`Name:${F.fmtText(pid, 'name', name)}`);
+          if (lore.length) disp.push(`Lore:[${lore.map(l => F.fmtText(pid, 'lore', l)).join(',')}]`);
           if (dyeOn && dye !== null) disp.push(`color:${dye}`);
           n.push(`display:{${disp.join(',')}}`);
         }
@@ -207,8 +207,8 @@
         const enchField = C.enchNbt(enchRows, pid, enchType === 'stored_enchantments');
         if (enchField) n.push(enchField);
         const disp = [];
-        if (name) disp.push(`Name:${C.textSnbt(pid, { text: name })}`);
-        if (lore.length) disp.push(`Lore:[${lore.map(l => C.textSnbt(pid, { text: l })).join(',')}]`);
+        if (name) disp.push(`Name:${F.fmtText(pid, 'name', name)}`);
+        if (lore.length) disp.push(`Lore:[${lore.map(l => F.fmtText(pid, 'lore', l)).join(',')}]`);
         if (dyeOn && dye !== null) disp.push(`color:${dye}`);
         if (disp.length) n.push(`display:{${disp.join(',')}}`);
         if (checked('unbreakable')) n.push('Unbreakable:1b');
@@ -221,8 +221,8 @@
       if (raw) return `/give ${target} ${item}${raw.startsWith('[') ? raw : '[' + raw + ']'} ${count}`;
       const comps = [];
       if (enchRows.length) comps.push(`${enchType === 'stored_enchantments' ? 'stored_enchantments' : 'enchantments'}=${C.enchMap(enchRows)}`);
-      if (name) comps.push(`custom_name=${C.textSnbt(pid, { text: name })}`);
-      if (lore.length) comps.push(`lore=[${lore.map(l => C.textSnbt(pid, { text: l })).join(',')}]`);
+      if (name) comps.push(`custom_name=${F.fmtText(pid, 'name', name)}`);
+      if (lore.length) comps.push(`lore=[${lore.map(l => F.fmtText(pid, 'lore', l)).join(',')}]`);
       if (checked('unbreakable')) comps.push('unbreakable={}');
       const dmg = c.isDurable ? (Number(val('damage', '0')) || 0) : 0; if (dmg > 0) comps.push(`damage=${Math.floor(dmg)}`);
       if (V.atLeast(pid, '1.21.4')) {
@@ -261,24 +261,24 @@
       if (V.isLegacy(pid)) {
         if (!V.atLeast(pid, 'legacy-1.8')) return `/give ${t} ${item} ${count}`;
         const cm = Math.max(0, Math.floor(Number(val('cmdLegacy', '123')) || 0));
-        return `/give ${t} ${item} ${count} 0 {${name ? `display:{Name:${C.textSnbt(pid, { text: name })}},` : ''}CustomModelData:${cm}}`;
+        return `/give ${t} ${item} ${count} 0 {${name ? `display:{Name:${F.fmtText(pid, 'name', name)}},` : ''}CustomModelData:${cm}}`;
       }
       if (V.atLeast(pid, '1.21.4')) {
         const im = val('itemModel', ''); const fl = val('cmdFloats', '').split(/[,\s]+/).filter(Boolean).map(x => Number(x)).filter(Number.isFinite).map(v => Number.isInteger(v) ? v.toFixed(1) + 'f' : v + 'f');
         const st = val('cmdStrings', '').split(/[,\s，]+/).map(s => s.trim()).filter(Boolean);
         const comps = [];
-        if (name) comps.push(`custom_name=${C.textSnbt(pid, { text: name })}`);
+        if (name) comps.push(`custom_name=${F.fmtText(pid, 'name', name)}`);
         if (im) comps.push(`item_model='${im.includes(':') ? im : 'minecraft:' + im}'`);
         const parts = []; if (fl.length) parts.push('floats:[' + fl.join(',') + ']'); if (st.length) parts.push(`strings:[${st.map(s => F.snbt(s)).join(',')}]`);
         if (parts.length) comps.push(`custom_model_data={${parts.join(',')}}`);
         return `/give ${t} ${item}${comps.length ? '[' + comps.join(',') + ']' : ''} ${count}`;
       }
       if (V.atLeast(pid, '1.20.5')) {
-        const comps = []; if (name) comps.push(`custom_name=${C.textSnbt(pid, { text: name })}`);
+        const comps = []; if (name) comps.push(`custom_name=${F.fmtText(pid, 'name', name)}`);
         comps.push(`custom_model_data=${Math.max(0, Math.floor(Number(val('cmdLegacy', '123')) || 0))}`);
         return `/give ${t} ${item}[${comps.join(',')}] ${count}`;
       }
-      const n = []; if (name) n.push(`display:{Name:${C.textSnbt(pid, { text: name })}}`); n.push(`CustomModelData:${Math.max(0, Math.floor(Number(val('cmdLegacy', '123')) || 0))}`);
+      const n = []; if (name) n.push(`display:{Name:${F.fmtText(pid, 'name', name)}}`); n.push(`CustomModelData:${Math.max(0, Math.floor(Number(val('cmdLegacy', '123')) || 0))}`);
       return `/give ${t} ${item}{${n.join(',')}} ${count}`;
     }
   });
@@ -294,7 +294,7 @@
         F.text('target', '目标选择器', V.selfSel(pid)) + F.text('title', '书名', '指令书') +
         F.text('author', '作者', 'Steve') + F.number('count', '数量', 1, { min: 1, max: 64 }), 2) +
         (V.atLeast(pid, '1.20.5') ? F.text('customName', '物品自定义名称（可选）', '', { optional: true, placeholder: '留空则显示原版“成书”', format: true, hex: V.atLeast(pid, '1.16') }) : ''), { icon: 'book' }) +
-        F.section('书页内容', '用单独一行 --- 分页，每页自动转换为对应版本的文本组件；可使用上方原版格式工具添加颜色与样式。', F.textarea('pages', '书页文字（单独一行 --- 分页）',
+        F.section('书页内容', '用单独一行 --- 分页，每页自动转换为对应版本的文本组件；可使用上方调色盘选择颜色与样式。', F.textarea('pages', '书页文字（单独一行 --- 分页）',
           '欢迎翻开这本指令书。\n点击下方按钮即可领取新手礼包。\n---\n第二页：\n可以继续写说明文字，或为其他页码添加按钮。', { rows: 7, format: true, hex: V.atLeast(pid, '1.16'), help: '换行直接回车；≤1.21.4 写 JSON 文本组件（JSON 字符串），1.21.5+ 写结构化 SNBT 组件。' }), { icon: 'book' }) +
         F.section('点击运行指令（指令书）', '为某一页绑定指令：填写按钮文字会在页面末尾追加一个可点击按钮；按钮文字留空则整页文字都可点击。点击时以点击者身份执行指令（需要 OP 权限，单人世界需开启作弊）。',
           rows + F.note('点击事件随版本自动切换：1.21.5+ 为 <code>click_event:{action:"run_command",command:"…"}</code>，1.20.5–1.21.4 及更早为 <code>clickEvent</code>。指令无需写前导 <code>/</code>。', 'info'), { icon: 'chat' });
@@ -313,8 +313,9 @@
       if (!pages.length) pages.push('');
       const links = readBookRows(MC.form.root());
       links.forEach(l => { while (pages.length < l.page) pages.push(''); });
+      const pageFmt = F.fmtSpec('pages');
       const pageNbt = pages.map((text, i) => {
-        const spec = { text };
+        const spec = Object.assign({ text }, pageFmt);
         const mine = links.filter(l => l.page === i + 1);
         const whole = mine.find(l => !l.label);
         if (whole) { spec.click = whole.cmd; spec.hover = whole.hover || ('点击执行：/' + whole.cmd); }
@@ -332,7 +333,7 @@
       }
       if (V.atLeast(pid, '1.20.5')) {
         const comps = [`written_book_content={title:${F.snbt(title)},author:${F.snbt(author)},pages:[${pageNbt.join(',')}]}`];
-        const cn = val('customName', ''); if (cn) comps.push(`custom_name=${C.textSnbt(pid, { text: cn })}`);
+        const cn = val('customName', ''); if (cn) comps.push(`custom_name=${F.fmtText(pid, 'customName', cn)}`);
         return `/give ${t} minecraft:written_book[${comps.join(',')}] ${count}`;
       }
       // 1.13 – 1.20.4：NBT 紧跟物品；1.13 – 1.13.2 的 SNBT 字符串必须是双引号，且不需要 resolved 标签
@@ -347,7 +348,6 @@
     id: 'sign', pseudo: true, since: '1.7.2', cat: 'text', icon: 'sign', name: '告示牌内嵌指令', usage: '/setblock … oak_sign{front_text:{…}}',
     desc: '生成带文字的告示牌，并可让玩家点击某一行时执行指令。支持 1.20+ 的 front_text、1.21.5+ 的 click_event，以及 26.3+ 的 sign_text_front / waxed 专用组件。',
     render(pid) {
-      const colors = [{ v: '', l: '默认颜色' }, { v: 'white', l: '白色' }, { v: 'gold', l: '金色' }, { v: 'yellow', l: '黄色' }, { v: 'aqua', l: '青色' }, { v: 'red', l: '红色' }, { v: 'green', l: '绿色' }, { v: 'light_purple', l: '粉紫色' }, { v: 'gray', l: '灰色' }];
       const lines = [1, 2, 3, 4].map(i => F.text('line' + i, `第 ${i} 行`, ['欢迎来到服务器', '点击这里', '领取新手礼包！', ''][i - 1] || '', { placeholder: i === 4 ? '可留空' : '', format: V.atLeast(pid, 'legacy-1.8'), hex: V.atLeast(pid, '1.16') })).join('');
       const line = F.grid(lines, 2);
       return F.section('放置方式', '', F.grid(
@@ -355,16 +355,15 @@
         F.picker('block', 'signBlock', '告示牌方块', 'minecraft:oak_sign', { help: '支持全部木质告示牌与悬挂式告示牌。' }), 2) +
         F.grid(F.text('target', '目标选择器（give 模式）', V.selfSel(pid)) + `<div></div>`, 2) +
         F.coords('pos', '放置坐标（setblock 模式）', ['~', '~', '~']), { icon: 'sign' }) +
-        F.section('告示牌文字', V.atLeast(pid, 'legacy-1.8') ? '每行会自动包装为文本组件；最多 4 行。' : '1.7.2 的告示牌仅支持纯文本；JSON 文本组件与点击指令需 1.8+。', line + (V.atLeast(pid, 'legacy-1.8') ? F.grid(
-          F.select('color', '文字颜色', colors, '', { optional: true }) +
-          F.text('clickLine', '哪一行绑定点击指令', '2', { mono: true, help: '填 1–4；留空表示不绑定。' }), 2) +
+        F.section('告示牌文字', V.atLeast(pid, 'legacy-1.8') ? '每行自带调色盘，自动包装为文本组件；最多 4 行。' : '1.7.2 的告示牌仅支持纯文本；JSON 文本组件与点击指令需 1.8+。', line + (V.atLeast(pid, 'legacy-1.8') ? F.grid(
+          F.text('clickLine', '哪一行绑定点击指令', '2', { mono: true, help: '填 1–4；留空表示不绑定。' }) + '<div></div>', 2) +
           F.text('clickCmd', '点击时执行的指令', 'give ' + V.selfSel(pid) + ' minecraft:bread 8', { mono: true, placeholder: 'say 你好（不需要写前导 /）', help: '玩家左键/右键告示牌时以该玩家身份执行。' }) +
           F.toggle('waxed', '涂蜡（防止玩家改字）', true) : '') +
           (V.atLeast(pid, '26.3') ? F.note('26.3+ 起文字写入专用组件 <code>sign_text_front</code>、涂蜡用 <code>waxed:{}</code>，并自动附加 <code>allow_op_features:1b</code>——没有它点击指令在 26.3+ 不会执行。', 'info') : ''), { icon: 'chat' });
     },
     build(pid) {
       const block = val('signBlock', 'minecraft:oak_sign') || 'minecraft:oak_sign';
-      const clickLine = Math.floor(Number(val('clickLine', '0')) || 0), clickCmd = F.stripSlash(val('clickCmd', '')), color = val('color', '');
+      const clickLine = Math.floor(Number(val('clickLine', '0')) || 0), clickCmd = F.stripSlash(val('clickCmd', ''));
       // 1.7.2 告示牌只支持纯文本行；1.8 14w25a 起才支持 JSON 文本组件与点击事件
       if (!V.atLeast(pid, 'legacy-1.8')) {
         const nbt = [1, 2, 3, 4].map(i => `Text${i}:${C.snbt(pid, val('line' + i, ''))}`).join(',');
@@ -374,8 +373,7 @@
       }
       const lines = [];
       for (let i = 1; i <= 4; i++) {
-        const spec = { text: val('line' + i, '') };
-        if (color) spec.color = color;
+        const spec = Object.assign({ text: val('line' + i, '') }, F.fmtSpec('line' + i));
         if (i === clickLine && clickCmd) spec.click = clickCmd;
         // ≤1.21.4：JSON 字符串组件；1.21.5+：结构化 SNBT（否则 JSON 串会被当作字面文本）
         lines.push(C.textSnbt(pid, spec));

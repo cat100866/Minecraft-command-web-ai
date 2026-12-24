@@ -51,25 +51,42 @@
       const cls = `${opts.mono ? 'mono' : ''}${opts.format ? ' fmt-input' : ''}`.trim();
       return F.field(label, fmtBar + `<textarea class="inp ${cls}" name="${name}" rows="${opts.rows || 3}" placeholder="${esc(opts.placeholder || '')}" spellcheck="false"${opts.format ? ' data-fmt-input="1"' : ''}>${esc(value)}</textarea>`, opts);
     },
-    // 原版文本格式工具栏（§ 格式化码：颜色 / 粗体 / 斜体 / 下划线 / 中划线 / 乱码）
+    // 原版颜色表：[Java 颜色 ID, 中文名, 预览色]
+    COLORS: [
+      ['black', '黑色', '#000000'], ['dark_blue', '深蓝色', '#0000aa'], ['dark_green', '深绿色', '#00aa00'], ['dark_aqua', '深青色', '#00aaaa'],
+      ['dark_red', '深红色', '#aa0000'], ['dark_purple', '深紫色', '#aa00aa'], ['gold', '金色', '#ffaa00'], ['gray', '灰色', '#aaaaaa'],
+      ['dark_gray', '深灰色', '#555555'], ['blue', '蓝色', '#5555ff'], ['green', '绿色', '#55ff55'], ['aqua', '青色', '#55ffff'],
+      ['red', '红色', '#ff5555'], ['light_purple', '粉紫色', '#ff55ff'], ['yellow', '黄色', '#ffff55'], ['white', '白色', '#ffffff']
+    ],
+    // 原版文本调色盘：颜色与样式作为工具栏状态保存，输入框只放纯文本，
+    // 生成时直接输出文本组件的 color / bold / italic / underlined / strikethrough / obfuscated 字段
     formatBar(name, opts = {}) {
-      const colors = [
-        ['0', '黑色', '#000000'], ['1', '深蓝色', '#0000aa'], ['2', '深绿色', '#00aa00'], ['3', '深青色', '#00aaaa'],
-        ['4', '深红色', '#aa0000'], ['5', '深紫色', '#aa00aa'], ['6', '金色', '#ffaa00'], ['7', '灰色', '#aaaaaa'],
-        ['8', '深灰色', '#555555'], ['9', '蓝色', '#5555ff'], ['a', '绿色', '#55ff55'], ['b', '青色', '#55ffff'],
-        ['c', '红色', '#ff5555'], ['d', '粉紫色', '#ff55ff'], ['e', '黄色', '#ffff55'], ['f', '白色', '#ffffff']
-      ];
       const styles = [
-        ['l', 'B', '粗体', 'fmt-b'], ['o', 'I', '斜体', 'fmt-i'], ['n', 'U', '下划线', 'fmt-u'],
-        ['m', 'S', '中划线', 'fmt-s'], ['k', '?', '乱码', 'fmt-k'], ['r', 'R', '重置格式', 'fmt-r']
+        ['bold', 'B', '粗体', 'fmt-b'], ['italic', 'I', '斜体', 'fmt-i'], ['underlined', 'U', '下划线', 'fmt-u'],
+        ['strikethrough', 'S', '中划线', 'fmt-s'], ['obfuscated', '?', '乱码', 'fmt-k']
       ];
-      const swatches = colors.map(([c, label, hex]) =>
-        `<button type="button" class="fmt-color" data-fmt="§${c}" data-fmt-name="${name}" title="${esc(label)} (§${c})" aria-label="${esc(label)}" style="--swatch:${hex}"></button>`).join('');
-      const hexBtn = opts.hex ? `<label class="fmt-hex-wrap" title="自定义颜色 (§x，1.16+)"><input type="color" class="fmt-hex" data-fmt-hex="${esc(name)}" value="#ff55ff" aria-label="自定义颜色"></label>` : '';
-      const btns = styles.map(([c, txt, label, cls]) =>
-        `<button type="button" class="fmt-btn ${cls}" data-fmt="§${c}" data-fmt-name="${name}" title="${esc(label)} (§${c})" aria-label="${esc(label)}">${txt}</button>`).join('');
-      return `<div class="fmt-bar" data-fmt-bar="${esc(name)}"><span class="fmt-title">原版格式</span><div class="fmt-colors">${swatches}${hexBtn}</div><div class="fmt-styles">${btns}</div><div class="fmt-preview" data-fmt-preview="${esc(name)}"><span class="fmt-preview-label">预览</span><span class="fmt-preview-body" data-fmt-preview-body></span></div></div>`;
+      const swatches = F.COLORS.map(([id, label, hex]) =>
+        `<button type="button" class="fmt-color" data-fmt-color="${id}" data-fmt-name="${esc(name)}" title="${esc(label)}" aria-label="${esc(label)}" style="--swatch:${hex}"></button>`).join('');
+      const defBtn = `<button type="button" class="fmt-color fmt-default active" data-fmt-color="" data-fmt-name="${esc(name)}" title="默认颜色" aria-label="默认颜色"></button>`;
+      const hexBtn = opts.hex ? `<label class="fmt-hex-wrap" title="自定义颜色（1.16+）"><input type="color" class="fmt-hex" data-fmt-hex="${esc(name)}" value="#ff55ff" aria-label="自定义颜色"></label>` : '';
+      const btns = styles.map(([key, txt, label, cls]) =>
+        `<button type="button" class="fmt-btn ${cls}" data-fmt-style="${key}" data-fmt-name="${esc(name)}" title="${esc(label)}" aria-label="${esc(label)}">${txt}</button>`).join('');
+      const reset = `<button type="button" class="fmt-btn fmt-r" data-fmt-reset="${esc(name)}" title="清除所有格式" aria-label="清除所有格式">R</button>`;
+      return `<div class="fmt-bar" data-fmt-bar="${esc(name)}"><span class="fmt-title">调色盘</span><div class="fmt-colors">${defBtn}${swatches}${hexBtn}</div><div class="fmt-styles">${btns}${reset}</div><div class="fmt-preview" data-fmt-preview="${esc(name)}"><span class="fmt-preview-label">预览</span><span class="fmt-preview-body" data-fmt-preview-body></span></div><input type="hidden" data-fmt-state="${esc(name)}" value="{}"></div>`;
     },
+    fmtState(name) {
+      const form = document.getElementById('form-fields');
+      const el = form && form.querySelector('[data-fmt-state="' + name + '"]');
+      if (!el) return {};
+      try { return JSON.parse(el.value || '{}') || {}; } catch (e) { return {}; }
+    },
+    fmtSpec(name) {
+      const st = F.fmtState(name), out = {};
+      if (st.color) out.color = st.color;
+      ['bold', 'italic', 'underlined', 'strikethrough', 'obfuscated'].forEach(k => { if (st[k]) out[k] = true; });
+      return out;
+    },
+    fmtText(pid, name, text) { return C.textSnbt(pid, Object.assign({ text }, F.fmtSpec(name))); },
     number(name, label, value = 0, opts = {}) {
       const attrs = `type="number" class="inp mono" name="${name}" value="${esc(value)}" ${opts.min !== undefined ? `min="${opts.min}"` : ''} ${opts.max !== undefined ? `max="${opts.max}"` : ''} ${opts.step !== undefined ? `step="${opts.step}"` : ''} inputmode="decimal"`;
       return F.field(label, `<input ${attrs}>`, opts);
@@ -203,42 +220,8 @@
     },
     // 1.21.5（25w02a）起文本组件改为 SNBT 传入命令，此前为 JSON 字符串
     jsonText(pid, s) {
-      const full = C.expandCodes({ text: s }, pid);
-      return MC.versions.atLeast(pid, '1.21.5') ? C.compSnbt(full) : JSON.stringify(C.compJson(pid, full));
-    },
-    // 原版 § 格式化码 → 颜色 / 样式名称
-    CODE_COLORS: { '0':'black','1':'dark_blue','2':'dark_green','3':'dark_aqua','4':'dark_red','5':'dark_purple','6':'gold','7':'gray','8':'dark_gray','9':'blue','a':'green','b':'aqua','c':'red','d':'light_purple','e':'yellow','f':'white' },
-    CODE_STYLES: { k:'obfuscated', l:'bold', m:'strikethrough', n:'underlined', o:'italic' },
-    hasCodes(s) { return /§(?:[0-9a-fk-or]|x§[0-9a-f]§[0-9a-f]§[0-9a-f]§[0-9a-f]§[0-9a-f]§[0-9a-f])/i.test(String(s == null ? '' : s)); },
-    // 把输入框里的 § 码展开为文本组件 extra 段，确保 1.8+ 各版本原生渲染
-    expandCodes(spec, pid) {
-      if (!spec || !C.hasCodes(spec.text)) return spec;
-      const s = String(spec.text);
-      const style = {};
-      if (spec.color) style.color = spec.color;
-      ['bold','italic','underlined','strikethrough','obfuscated'].forEach(k => { if (spec[k]) style[k] = true; });
-      const segs = [];
-      let cur = '';
-      const flush = () => { if (cur) { segs.push(Object.assign({ text: cur }, style)); cur = ''; } };
-      for (let i = 0; i < s.length; i++) {
-        if (s[i] === '§' && i + 1 < s.length) {
-          const code = s[i + 1].toLowerCase();
-          if (C.CODE_COLORS[code]) { flush(); style.color = C.CODE_COLORS[code]; i++; continue; }
-          if (C.CODE_STYLES[code]) { flush(); style[C.CODE_STYLES[code]] = true; i++; continue; }
-          if (code === 'r') { flush(); delete style.color; delete style.bold; delete style.italic; delete style.underlined; delete style.strikethrough; delete style.obfuscated; i++; continue; }
-          if (code === 'x' && (!pid || MC.versions.atLeast(pid, '1.16'))) {
-            const m = /^§x(§[0-9a-f]§[0-9a-f]§[0-9a-f]§[0-9a-f]§[0-9a-f]§[0-9a-f])/i.exec(s.slice(i));
-            if (m) { flush(); style.color = '#' + m[1].replace(/§/gi, ''); i += 13; continue; }
-          }
-        }
-        cur += s[i];
-      }
-      flush();
-      const out = { text: '' };
-      if (spec.click) out.click = spec.click;
-      if (spec.hover) out.hover = spec.hover;
-      out.extra = segs.concat(spec.extra || []);
-      return out;
+      const spec = { text: String(s == null ? '' : s) };
+      return MC.versions.atLeast(pid, '1.21.5') ? C.compSnbt(spec) : JSON.stringify(C.compJson(pid, spec));
     },
     // 文本组件：spec = { text, color?, bold?, italic?, underlined?, strikethrough?, obfuscated?, click?, hover?, extra?:[spec] }
     // 1.21.5 起，NBT/SNBT 里的文本组件改为结构化写法（click_event / hover_event）；
@@ -270,8 +253,7 @@
       return `{${p.join(',')}}`;
     },
     textSnbt(pid, spec) {
-      const full = C.expandCodes(spec, pid);
-      return MC.versions.atLeast(pid, '1.21.5') ? C.compSnbt(full) : C.snbt(pid, JSON.stringify(C.compJson(pid, full)));
+      return MC.versions.atLeast(pid, '1.21.5') ? C.compSnbt(spec) : C.snbt(pid, JSON.stringify(C.compJson(pid, spec)));
     },
     clickObj(pid, command, opts = {}) {
       const cmd = stripSlash(command);
