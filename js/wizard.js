@@ -27,7 +27,8 @@
     if (t === 'game_profile') return 'profile';
     if (t === 'item_stack' || t === 'item_predicate') return 'item';
     if (t === 'block_state' || t === 'block_predicate') return 'blockstate';
-    if (t === 'vec3' || t === 'block_pos' || t === 'column_pos') return 'vec3';
+    if (t === 'column_pos') return 'column';
+    if (t === 'vec3' || t === 'block_pos') return 'vec3';
     if (t === 'vec2' || t === 'rotation') return 'vec2';
     if (t === 'bool') return 'bool';
     if (t === 'operation') return 'operation';
@@ -100,6 +101,7 @@
       case 'potion': return pickerBlock('potion', nm, 'minecraft:water', true);
       case 'vec3': { const dv = ['~', '~', '~']; return `<div class="wz-vec">` + ['x', 'y', 'z'].map((ax, i) => `<label><span>${ax.toUpperCase()}</span><input type="text" class="inp mono" data-axis="${ax}" value="${dv[i]}" autocomplete="off" spellcheck="false"></label>`).join('') + `</div>`; }
       case 'vec2': { return `<div class="wz-vec cols-2">` + ['yaw', 'pitch'].map((ax) => `<label><span>${ax === 'yaw' ? '水平' : '俯仰'}</span><input type="text" class="inp mono" data-axis="${ax}" value="~" autocomplete="off" spellcheck="false"></label>`).join('') + `</div>`; }
+      case 'column': { return `<div class="wz-vec cols-2">` + ['x', 'z'].map((ax) => `<label><span>${ax.toUpperCase()}</span><input type="text" class="inp mono" data-axis="${ax}" value="~" autocomplete="off" spellcheck="false"></label>`).join('') + `</div>`; }
       case 'bool': return `<div class="select-wrap"><select class="inp mono" data-wz-in><option value="true">true · 是</option><option value="false">false · 否</option></select></div>`;
       case 'operation': return `<div class="select-wrap"><select class="inp mono" data-wz-in>${OPTS.operation.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</select></div>`;
       case 'nbt': return `<textarea class="inp mono" data-wz-in rows="2" spellcheck="false" placeholder="{NoAI:1b}"></textarea>`;
@@ -140,6 +142,21 @@
     return n;
   }
   function tokenOf(st) { return st.k === 'lit' ? st.name : st.value; }
+
+  // MC.tree 导出自 26.4.1，部分字面量/可执行终点在旧版服务端并不存在；
+  // 以下门槛均已在对应官方服务端逐一实测确认（不能凭空按大版本一刀切）。
+  function litAvail(cmd, lit, pid) {
+    if (cmd === 'datapack' && lit === 'create') return V.atLeast(pid, '1.21.6');
+    if (cmd === 'debug' && lit === 'function') return V.atLeast(pid, '1.17');
+    if (cmd === 'scoreboard' && (lit === 'display' || lit === 'displayautoupdate')) return V.atLeast(pid, '1.20.3');
+    return true;
+  }
+  function execNodeOK(node, stepCount) {
+    if (!node || !node.e) return false;
+    // 1.12.2 及更早的 /trigger 必须写 <objective> <add|set> <value>，不能只给 objective
+    if (S.cmd === 'trigger' && stepCount === 1 && V.before(S.pid, '1.13')) return false;
+    return true;
+  }
 
   function readArg(argName) {
     const el = S.rootEl && S.rootEl.querySelector(`.wz-arg[data-arg="${argName}"]`);
@@ -190,7 +207,7 @@
     const crumbs = [`<button type="button" class="wz-crumb root" data-wz-back="-1">/${esc(S.cmd)}</button>`];
     S.steps.forEach((st, i) => crumbs.push(`<span class="wz-sep">›</span><button type="button" class="wz-crumb ${st.k}" data-wz-back="${i}" title="点击回到这一步">${st.k === 'lit' ? esc(st.name) : `<span class="wz-argname">${esc(st.name)}</span>${esc(st.value)}`}</button>`));
     const c = node.c || {};
-    const lits = Object.keys(c).filter(k => k[0] !== '<'), args = Object.keys(c).filter(k => k[0] === '<');
+    const lits = Object.keys(c).filter(k => k[0] !== '<' && litAvail(S.cmd, k, pid)), args = Object.keys(c).filter(k => k[0] === '<');
     let optsHtml = '';
     if (lits.length) {
       optsHtml += `<div class="wz-group"><div class="wz-gtitle">${MC.icon('list', 15)} 选择子指令 / 字面量</div><div class="wz-lits">` +
@@ -204,7 +221,7 @@
           `<div class="wz-control">${argControl(a, node.c[a], pid)}</div></div>`).join('') + `</div></div>`;
     }
     if (!lits.length && !args.length) optsHtml = F.note('这条路径已经走到尽头，没有更多可填写的参数了。点击上方任意步骤可以回退修改。', 'info');
-    const done = !!(node.e && S.steps.length) || (node.e && !lits.length && !args.length);
+    const done = (execNodeOK(node, S.steps.length) && (S.steps.length > 0 || (!lits.length && !args.length)));
     return `<div class="wz-top"><div class="wz-path">${crumbs.join('')}</div><div class="wz-tools">` +
       (S.steps.length ? `<button type="button" class="btn ghost small" data-wz-back="${S.steps.length - 2}">${MC.icon('kick', 14)} 回退一步</button><button type="button" class="btn ghost small" data-wz-reset>${MC.icon('refresh', 14)} 清空重选</button>` : '') + `</div></div>` +
       `<div class="wz-current"><code>${esc(cur)}</code>${done ? `<span class="wz-ready">${MC.icon('check', 14)} 语法完整，可直接复制</span>` : `<span class="wz-wait">${MC.icon('info', 14)} 继续选择或填写参数</span>`}</div>` +
@@ -277,8 +294,8 @@
   MC.Wiz.isComplete = function () {
     const tree = treeOf(S.cmd); if (!tree) return false;
     const node = nodeAt(S.steps); if (!node) return false;
-    if (currentPendingValue()) { const pend = currentPendingValue(); const pn = pend.node; return !!(pn && pn.e); }
-    return !!(node.e && S.steps.length) || !!(node.e && !S.steps.length);
+    if (currentPendingValue()) { const pend = currentPendingValue(); const pn = pend.node; return execNodeOK(pn, S.steps.length + 1); }
+    return (execNodeOK(node, S.steps.length) && (S.steps.length > 0 || !Object.keys(node.c || {}).length));
   };
 
   // ── 为 forms-f 中标记 tree:true 的指令装配向导 ─────────────────────────────

@@ -27,13 +27,25 @@
           F.text('srcSlot', '来源槽位（from_*）', 'container.0', { mono: true, help: '来源容器或实体的槽位，如 container.0、weapon.mainhand。' }) +
           F.textarea('modifier', '战利品修饰器（modify 模式）', '{function:"minecraft:set_count",count:5}', { mono: true, rows: 2, help: '使用 SNBT 内联物品修饰器或引用数据包物品修饰器 ID。' }), { icon: 'wand' });
     },
+    afterRender(rootEl) {
+      const tt = rootEl.querySelector('[name="targetType"]'), tg = rootEl.querySelector('[name="target"]');
+      const src = rootEl.querySelector('[name="source"]'), st = rootEl.querySelector('[name="srcTarget"]');
+      if (tt && tg) tt.addEventListener('change', () => { tg.value = tt.value === 'block' ? '~ ~ ~' : '@s'; });
+      if (src && st) src.addEventListener('change', () => { if (src.value === 'from_block') st.value = '~ ~ ~'; else if (src.value === 'from_entity') st.value = '@s'; });
+    },
     build(pid) {
-      const act = val('act', 'replace'), tt = val('targetType', 'entity'), target = val('target', '@s') || '@s', slot = val('slot', 'weapon.mainhand') || 'weapon.mainhand';
+      const act = val('act', 'replace'), tt = val('targetType', 'entity'), slot = val('slot', 'weapon.mainhand') || 'weapon.mainhand';
+      let target = val('target', '@s') || '@s';
+      if (tt === 'block' && /^@/.test(target.trim())) target = '~ ~ ~'; // 方块目标收到选择器默认值时回退坐标
       if (act === 'modify') return `/item modify ${tt} ${target} ${slot} ${wrap(val('modifier', '{function:"minecraft:set_count",count:5}'), '{', '}')}`;
       const src = val('source', 'with');
       let tail;
-      if (src === 'from_block') tail = `from block ${val('srcTarget', '~ ~ ~') || '~ ~ ~'} ${val('srcSlot', 'container.0') || 'container.0'}`;
-      else if (src === 'from_entity') tail = `from entity ${val('srcTarget', '@s') || '@s'} ${val('srcSlot', 'weapon.mainhand') || 'weapon.mainhand'}`;
+      if (src === 'from_block') {
+        let st = val('srcTarget', '~ ~ ~') || '~ ~ ~';
+        if (/^@/.test(st.trim())) st = '~ ~ ~';
+        tail = `from block ${st} ${val('srcSlot', 'container.0') || 'container.0'}`;
+      }
+      else if (src === 'from_entity') { let st = val('srcTarget', '@s') || '@s'; if (/\s/.test(st.trim())) st = '@s'; tail = `from entity ${st} ${val('srcSlot', 'weapon.mainhand') || 'weapon.mainhand'}`; }
       else tail = `with ${val('item', 'minecraft:diamond_sword') || 'minecraft:diamond_sword'} ${Math.max(1, int(val('count', '1'), 1))}`;
       return `/item ${act} ${tt} ${target} ${slot} ${tail}`;
     }
@@ -193,7 +205,7 @@
       const fields = Array.from(rootEl.querySelectorAll('.field'));
       const belongs = f => { const inp = f.querySelector('[name]'); return inp ? inp.getAttribute('name').split('.')[0] : null; };
       fields.forEach(f => { const n = belongs(f); if (n && all.has(n)) f.dataset.condField = n; });
-      const sync = () => { const t = sel.value; fields.forEach(f => { const n = f.dataset.condField; if (n) f.classList.toggle('hidden', !(map[t] || []).includes(n)); }); };
+      const sync = () => { const t = sel.value; fields.forEach(f => { const n = f.dataset.condField; if (n) f.classList.toggle('hidden', !(map[t] || []).includes(n)); }); const dt = rootEl.querySelector('[name="cDataTarget"]'), dp = rootEl.querySelector('[name="cDataPath"]'); if (t === 'data_entity' || t === 'data_block') { if (dt) dt.value = t === 'data_entity' ? '@s' : '~ ~ ~'; if (dp) dp.value = t === 'data_entity' ? 'Inventory[0]' : 'Items[0]'; } };
       sel.addEventListener('change', sync); sync();
     },
     build(pid) {
@@ -224,7 +236,7 @@
         else if (ct === 'items_entity') c = `items entity ${val('cEntity', '@s') || '@s'} ${val('cSlot', 'weapon.mainhand') || 'weapon.mainhand'} ${val('cItem', 'minecraft:diamond_sword') || 'minecraft:diamond_sword'}`;
         else if (ct === 'items_block') c = `items block ${coords('cPos', '~ ~ ~')} ${val('cSlot', 'container.0') || 'container.0'} ${val('cItem', 'minecraft:diamond_sword') || 'minecraft:diamond_sword'}`;
         else if (ct === 'data_entity') c = `data entity ${val('cDataTarget', '@s') || '@s'} ${val('cDataPath', 'Inventory[0]') || 'Inventory[0]'}`;
-        else if (ct === 'data_block') c = `data block ${val('cDataTarget', '~ ~ ~') || '~ ~ ~'} ${val('cDataPath', 'Items[0]') || 'Items[0]'}`;
+        else if (ct === 'data_block') { let dt = val('cDataTarget', '~ ~ ~') || '~ ~ ~'; if (/^@/.test(dt.trim())) dt = '~ ~ ~'; c = `data block ${dt} ${val('cDataPath', 'Items[0]') || 'Items[0]'}`; }
         if (c) out += ` ${pol} ${c}`;
       }
       const sm = val('storeMode', '');
@@ -249,8 +261,14 @@
             F.select('tool', 'mine · 工具', [{ v: 'mainhand', l: 'mainhand · 主手' }, { v: 'offhand', l: 'offhand · 副手' }], 'mainhand'), 2) +
           F.coords('pos', 'spawn / insert / mine 坐标', ['~', '~', '~']), { icon: 'spark' });
     },
+    afterRender(rootEl) {
+      const act = rootEl.querySelector('[name="act"]'), tg = rootEl.querySelector('[name="target"]');
+      if (act && tg) act.addEventListener('change', () => { tg.value = (act.value === 'give' || act.value === 'replace_entity') ? '@s' : '~ ~ ~'; });
+    },
     build() {
-      const act = val('act', 'give'), src = val('source', 'loot'), target = val('target', '@s') || '@s';
+      const act = val('act', 'give'), src = val('source', 'loot');
+      let target = val('target', '@s') || '@s';
+      if (act === 'replace_block' && /^@/.test(target.trim())) target = '~ ~ ~';
       let s;
       if (src === 'kill') s = `kill ${val('killTarget', '@e[type=zombie,limit=1]') || '@e[type=zombie,limit=1]'}`;
       else if (src === 'mine') s = `mine ${coords('pos', '~ ~ ~')} ${val('tool', 'mainhand')}`;
@@ -329,14 +347,22 @@
           F.textarea('args', 'NBT 复合标签（compound）', '{name:"Steve",count:3}', { mono: true, rows: 2 }) +
           F.grid(F.text('src', '来源方块坐标 / 实体选择器 / 存储 ID', '~ ~ ~', { mono: true }) + F.text('path', '来源 NBT 路径', 'args', { mono: true }), 2) : F.note('1.20.2 起 /function 才支持参数传递；旧版本仅生成无参调用。', 'info')), { icon: 'code' });
     },
+    afterRender(rootEl) {
+      const m = rootEl.querySelector('[name="argMode"]'), src = rootEl.querySelector('[name="src"]');
+      if (m && src) m.addEventListener('change', () => {
+        if (m.value === 'block') src.value = '~ ~ ~';
+        else if (m.value === 'entity') src.value = '@s';
+        else if (m.value === 'storage') src.value = 'test:data';
+      });
+    },
     build(pid) {
       const f = val('func', 'test:hello') || 'test:hello';
       if (!V.atLeast(pid, '1.20.2')) return `/function ${f}`;
       const m = val('argMode', 'none');
       if (m === 'compound') return `/function ${f} ${wrap(val('args', '{}'), '{', '}')}`;
-      if (m === 'block') return `/function ${f} with block ${val('src', '~ ~ ~') || '~ ~ ~'} ${val('path', 'args') || 'args'}`;
+      if (m === 'block') { let sv = val('src', '~ ~ ~') || '~ ~ ~'; if (/^@/.test(sv.trim())) sv = '~ ~ ~'; return `/function ${f} with block ${sv} ${val('path', 'args') || 'args'}`; }
       if (m === 'entity') return `/function ${f} with entity ${val('src', '@s') || '@s'} ${val('path', 'args') || 'args'}`;
-      if (m === 'storage') return `/function ${f} with storage ${val('src', 'test:data') || 'test:data'} ${val('path', 'args') || 'args'}`;
+      if (m === 'storage') { let sv = val('src', 'test:data') || 'test:data'; if (/\s/.test(sv.trim())) sv = 'test:data'; return `/function ${f} with storage ${sv} ${val('path', 'args') || 'args'}`; }
       return `/function ${f}`;
     }
   });

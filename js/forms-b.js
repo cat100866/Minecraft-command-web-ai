@@ -228,7 +228,16 @@
     render(pid) {
       if (V.isLegacy(pid) || V.before(pid, '1.14')) {
         const opts13 = [{ v: 'Village', l: 'Village · 村庄' }, { v: 'Temple', l: 'Temple · 神庙（含沙漠神殿、丛林神庙、女巫小屋、雪屋）' }, { v: 'Stronghold', l: 'Stronghold · 要塞' }, { v: 'Fortress', l: 'Fortress · 下界要塞' }, { v: 'Monument', l: 'Monument · 海底神殿' }, { v: 'Mansion', l: 'Mansion · 林地府邸' }, { v: 'EndCity', l: 'EndCity · 末地城' }];
-        const opts = V.isLegacy(pid) ? opts13 : opts13.concat([{ v: 'Ocean_Ruin', l: 'Ocean_Ruin · 海底废墟' }, { v: 'Shipwreck', l: 'Shipwreck · 沉船' }, { v: 'Buried_Treasure', l: 'Buried_Treasure · 埋藏的宝藏' }]);
+        // 1.13 起 Temple 拆分为 Desert_Pyramid / Jungle_Pyramid / Swamp_Hut / Igloo，不再接受 Temple（已从 1.13 服务端 jar 核对）
+        const opts = V.isLegacy(pid) ? opts13 : [
+          { v: 'Village', l: 'Village · 村庄' }, { v: 'Desert_Pyramid', l: 'Desert_Pyramid · 沙漠神殿' },
+          { v: 'Jungle_Pyramid', l: 'Jungle_Pyramid · 丛林神庙' }, { v: 'Swamp_Hut', l: 'Swamp_Hut · 女巫小屋' },
+          { v: 'Igloo', l: 'Igloo · 雪屋' }, { v: 'Stronghold', l: 'Stronghold · 要塞' },
+          { v: 'Fortress', l: 'Fortress · 下界要塞' }, { v: 'Monument', l: 'Monument · 海底神殿' },
+          { v: 'Mansion', l: 'Mansion · 林地府邸' }, { v: 'EndCity', l: 'EndCity · 末地城' },
+          { v: 'Ocean_Ruin', l: 'Ocean_Ruin · 海底废墟' }, { v: 'Shipwreck', l: 'Shipwreck · 沉船' },
+          { v: 'Buried_Treasure', l: 'Buried_Treasure · 埋藏的宝藏' }
+        ];
         return F.section(V.isLegacy(pid) ? '定位结构（旧版）' : '定位结构（1.13）', '1.11 – 1.13 的 /locate 直接跟固定的结构类型名（区分大小写），此时还没有 /locate biome 与 /locate structure。', F.select('locClassic', '结构类型', opts, 'Village'), { icon: 'compass' });
       }
       if (V.before(pid, '1.16')) {
@@ -355,6 +364,9 @@
   });
 
   // ══════════ /gamerule ══════════
+  const INT_RULES = new Set(['maxEntityCramming','max_entity_cramming','randomTickSpeed','random_tick_speed','spawnRadius','spawn_radius','spawnChunkRadius','respawn_radius','playersSleepingPercentage','players_sleeping_percentage','playersNetherPortalCreativeDelay','players_nether_portal_creative_delay','playersNetherPortalDefaultDelay','players_nether_portal_default_delay','fire_spread_radius_around_player','max_block_modifications','max_command_forks','max_command_fork_count','max_command_sequence_length','maxCommandChainLength','maxCommandForkCount','minecartMaxSpeed','max_minecart_speed','snowAccumulationHeight','max_snow_accumulation_height','commandModificationBlockLimit']);
+  const isIntRule = n => INT_RULES.has(String(n || '').replace(/^minecraft:/, ''));
+  const intRuleDef = n => (/randomTick/i.test(n) ? '3' : '1');
   const GR_KEYS = ['1.14','1.15','1.16','1.17','1.18','1.19','1.19.3','1.19.4','1.20','1.20.2','1.20.3','1.20.5','1.21','1.21.2','1.21.4','1.21.5','1.21.6','1.21.9','1.21.11','26.1','26.2','26.3','26.4'];
   MC.defCmd({
     id: 'gamerule', cat: 'world', icon: 'sliders', name: '游戏规则', usage: '/gamerule <规则> <值>',
@@ -377,12 +389,21 @@
         F.chips('常用规则', [{ l: '保留物品栏', v: changed ? 'keep_inventory' : 'keepInventory' }, { l: '生物破坏', v: changed ? 'mob_griefing' : 'mobGriefing' }, { l: '自然回血', v: changed ? 'natural_health_regeneration' : 'naturalRegeneration' }, { l: '死亡不掉落', v: changed ? 'keep_inventory' : 'keepInventory' }], 'rule_quick'),
         { icon: 'sliders' });
     },
+    afterRender(rootEl) {
+      const sel = rootEl.querySelector('[name="rule"]'), inp = rootEl.querySelector('[name="value"]');
+      if (!sel || !inp || sel._grBound) return;
+      sel._grBound = true;
+      sel.addEventListener('change', () => { inp.value = isIntRule(sel.value) ? intRuleDef(sel.value) : 'true'; });
+    },
     build(pid) {
       if (V.before(pid, '1.14')) {
         const name = val('ruleOld', 'keepInventory') || 'keepInventory', v = val('value', '') ;
         return `/gamerule ${name}${v === '' ? '' : ' ' + v}`; // 1.8+ 可只写规则名查询
       }
-      return `/gamerule ${val('rule', '')} ${val('value', 'false') || 'false'}`;
+      const rn = val('rule', '');
+      let v = val('value', 'false');
+      if (isIntRule(rn) && !/^-?\d+$/.test(String(v).trim())) v = intRuleDef(rn);
+      return `/gamerule ${rn} ${v === '' ? (isIntRule(rn) ? intRuleDef(rn) : 'false') : v}`;
     }
   });
 })();
