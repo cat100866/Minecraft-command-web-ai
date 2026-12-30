@@ -5,7 +5,7 @@ This repository is fully AI-managed.
 本 README 在下方提供完整中文版（[Chinese version](#chinese-version)）。
 
 A purely static Minecraft Java Edition command generator website: **pick a version → pick a command → fill in values → copy the command**.
-It covers 37 version profiles, 105 releases and 108 command & tool entries. Every picker ships with the version-filtered registry and supports search by English name, Chinese name or ID alongside a swipe-friendly list. Optionally connect an OpenAI-compatible AI assistant to generate commands from plain language, and optionally run a local server to validate syntax against the real vanilla server.
+It covers 37 version profiles, 105 releases and 107 command & tool entries. Every picker ships with the version-filtered registry and supports search by English name, Chinese name or ID alongside a swipe-friendly list. Optionally connect an OpenAI-compatible AI assistant to generate commands from plain language, and optionally run a local server to validate syntax against the real vanilla server.
 
 **Languages**: the `EN / 中文` button in the top bar switches the interface language (saved in `localStorage` under `mcgen.lang.v1`). In English mode the registry pickers show English names first with Chinese subtitles, and the AI assistant answers in English.
 
@@ -81,7 +81,7 @@ Once you pick a profile and a release on the home page you enter that release's 
 
 ---
 
-## 3. Command coverage (108 entries)
+## 3. Command coverage (107 entries)
 
 - **59 dedicated forms**: `give / setblock / fill / clone / summon / effect / enchant / attribute / clear / experience / gamemode / difficulty / teleport / spawnpoint / setworldspawn / damage / ride / rotate / spreadplayers / tag / item / data / execute / loot / random / tick / schedule / function / return / title / tellraw / particle / playsound / stopsound / time / weather / gamerule / locate / locatebiome / placefeature / place / fillbiome / replaceitem / waypoint / dialog / stopwatch / swing / fetchprofile / toggledownfall / achievement / blockdata / entitydata / testfor / testforblock / testforblocks / stats / selector …`
 - **5 tool forms**: `itemmodel` (item models), `book` (written books and **command books**: pages split by `---`, each page is text or carries a button bound to a `run_command` click event executed as the clicker), `sign` (commands embedded in signs, as `/setblock` or `/give`), `drop` (loot drops), `selector` (target selectors copied as a snippet or embedded elsewhere).
@@ -265,6 +265,9 @@ All 37 profiles (covering every release from 1.0 to 26.4.1) have now been exerci
 
 ## Changelog
 
+- **2026-12-30 — 复核外部第二轮检查报告（10 项修正）并完成改后复查。** 按真实官方服务端结果逐项修正：① 1.21.5+ 文本组件 `hover_event` 的 `show_text` 载荷键名由 `text` 改为 `value`（1.21.5 与 26.4.1 实测 `text` 报错、`value` 通过，修复成书等悬停提示失效）；② `/place feature` 与 1.18.2 `/placefeature` 默认地物由不存在的 `minecraft:trees_oak` 改为实测可放置的 `minecraft:oak`；③ `/place jigsaw` 修复参数错位，新增目标池名（`<target>` 资源位置）字段，按 `<pool> <target> <max_depth> <pos>` 输出；④ `/place template` 旋转与镜像下拉控件接入输出（`none / clockwise_90 / clockwise_180 / counterclockwise_90` 与 `none / left_right / front_back`），`/place` 表单按类型联动显隐相关字段；⑤ `/item modify` 修饰器按版本分支：26.3+ 用 `{type:"minecraft:set_count",count:5}`，1.20.5–26.2 保持 `{function:...}`（实测 26.2 及以下只认 `function`），1.20.4 及更早不支持内联 SNBT、默认改用资源位置 ID（`minecraft:example`），非 `{` 输入不再被强行包花括号；⑥ `/tick sprint` 步进量留空自动补 `1t`（裸 `sprint` 非可执行终点）；⑦ `/data` 切换 `dtype` / `srcKind` 自动刷新目标默认值并在 build 兜底错配（block → `~ ~ ~`、entity → `@s`、storage → `test:data`）；⑧ 验证器 CORS 在保留同源与管理指令黑名单的同时，放行本机回环任意端口来源（`127.0.0.1` / `localhost` / `[::1]`），并让 `ALLOW_ORIGIN=*` 真正表示通配，且就绪后先跑标记热身指令以避开冷启动初次存档窗口（复查实测发现），同步修正文档；⑨ 前端路由 `#/v/<未知>` 不再回落到 26.4 档案，直接回首页；⑩ 首页终端演示 `/give` 指令补齐空格、逗号并改用 1.21.5+ 结构化 SNBT `custom_name`，README 入口数由 108 更正为实测的 107（59 专属表单 + 5 工具表单 + 43 向导）。全部修复均通过浏览器交互断言与官方服务端实测复查。
+  Verified and fixed 10 items from a second external report against real vanilla servers: 1.21.5+ hover_event show_text now uses `value` instead of `text`; default feature ID for `/place feature` and 1.18.2 `/placefeature` is `minecraft:oak` (not `trees_oak`); `/place jigsaw` argument order fixed with a `<target>` pool-name field; template rotation/mirror controls wired and `/place` fields toggled per type; `/item modify` branches by version (`type` on 26.3+, `function` on 1.20.5–26.2, resource-location ID on <=1.20.4 where inline SNBT is unsupported); `/tick sprint` defaults empty time to `1t`; `/data` dtype/srcKind switching syncs and validates targets; validator CORS allows loopback origins on any port and honors explicit `ALLOW_ORIGIN=*` while keeping the admin-command blocklist; unknown `#/v/<id>` routes return to landing instead of falling back to 26.4; hero mock command uses valid 26.4.1 SNBT with proper spacing; README entry count corrected from 108 to 107.
+
 - **2026-12-30 — 逐条核验并修复外部 Bug 报告（B1–B8）。** 双向编辑反向解析修复：映射式附魔 `enchantments={sharpness:5}` / `stored_enchantments={...}` 此前复用了剥方括号的字符串，花括号未剥掉导致附魔 id 变成 `{sharpness` 而被静默过滤；1.8–1.12.2 旧版数字附魔 `16s`/`5s` 的 SNBT 类型后缀未剥，被判为非法 id 与 NaN 等级而丢失（现在仅对纯数字 id 剥后缀，不误伤 `thorns` 等名字）。通用差异匹配不再把新增 token 匹配到任意空表单控件（如把多余的 `bogus` 吞成 `custom_name`），而是明确提示找不到对应表单项；「验证」按钮改为与「复制」一致，发送输入框实际显示的编辑后指令。服务端验证器修复：重启时清除 `ready` 与旧日志并等待新进程真正就绪，旧进程 EOF 不再误解除新进程就绪等待，窗口内无输出返回 `ok:false` + `undetermined` 而非假通过；`judge()` 排除 `[Not Secure]` 聊天回显行，只信 Brigadier「错误标题 + `<--[HERE]`」组合与收紧后的强错误标题，`/say Expected …` 不再误报；服务端版本从实时日志提取，行游标改用单调序号消除日志裁剪竞态。安全收紧：验证器与本地网关默认只接受同源/本机来源（不再 `*` + 任意 Private-Network），并拦截 `/stop`、`/op`、`/whitelist` 等管理类指令（含 `execute … run <管理指令>`）。以上各项均已通过浏览器断言、日志单测、26.4.1 官方服务端实机与本地网关代理实测。
   Addressed every item in an external bug report (B1–B8): reverse parsing now preserves mapping-style enchantments and legacy numeric enchantment short suffixes, generic diff no longer swallows extra trailing tokens into an empty field, and Validate sends the edited text shown in the command box. The server validator now clears/awaits readiness on restart (no false passes during boot), ignores chat echoes in `judge()`, detects the server version from live logs, uses monotonic line IDs to avoid log-trim races, reports no-output windows as undetermined, and defaults to same-origin/local-only CORS while blocking administrative commands in both the validator and the local hub.
 
@@ -288,7 +291,7 @@ All 37 profiles (covering every release from 1.0 to 26.4.1) have now been exerci
 此仓库完全由 AI 托管
 
 一个纯静态的 Minecraft Java 版指令生成网站：**先选版本 → 再选指令 → 只填数值 → 复制指令**。
-包含 37 个版本档案、105 个正式版、108 个指令与工具入口，所有选择器均按当前版本过滤注册表，支持中文名 / 英文名 / 英文 ID 搜索与滑动选择；可选接入 AI 对话生成指令，也可选启动本地服务端做真实语法验证。
+包含 37 个版本档案、105 个正式版、107 个指令与工具入口，所有选择器均按当前版本过滤注册表，支持中文名 / 英文名 / 英文 ID 搜索与滑动选择；可选接入 AI 对话生成指令，也可选启动本地服务端做真实语法验证。
 
 **语言**：站内顶栏的 `EN / 中文` 按钮可一键切换界面语言（选择保存在浏览器 `localStorage` 的 `mcgen.lang.v1`）；英文模式下注册表选择器以英文名为主、中文名为副，AI 助手也会用英文回答。
 
@@ -318,7 +321,7 @@ js/
   data.js               26.4.1 官方数据生成的注册表（物品 1686、方块 1311 及 903 种方块状态、
                         实体 163、效果 41、附魔 43、属性 40、药水 48、粒子 128、群系 68、
                         伤害类型 51、结构 52、音效 2049、游戏规则 59）
-  command-tree.js       26.4.1 服务端导出的 Brigadier 命令树（供 44 个向导型指令使用）
+  command-tree.js       26.4.1 服务端导出的 Brigadier 命令树（供 43 个向导型指令使用）
   versions.js           37 个版本档案、105 个正式版、指令可用性表（CMD_SINCE / CMD_REMOVED）
   gamerules.js          各版本游戏规则名称（1.21.11 前 camelCase，之后 snake_case）
   commands.js           指令顺序、别名、JSON 文本 / SNBT / 颜色 / 附魔等通用构造工具
@@ -363,7 +366,7 @@ server/
 
 ---
 
-## 三、指令覆盖（108 个入口）
+## 三、指令覆盖（107 个入口）
 
 - **59 个专属表单**：`give / setblock / fill / clone / summon / effect / enchant / attribute / clear / experience / gamemode / difficulty / teleport / spawnpoint / setworldspawn / damage / ride / rotate / spreadplayers / tag / item / data / execute / loot / random / tick / schedule / function / return / title / tellraw / particle / playsound / stopsound / time / weather / gamerule / locate / locatebiome / placefeature / place / fillbiome / replaceitem / waypoint / dialog / stopwatch / swing / fetchprofile / toggledownfall / achievement / blockdata / entitydata / testfor / testforblock / testforblocks / stats / selector …`
 - **5 个工具型表单**：`itemmodel`（物品模型）、`book`（成书 / **指令书**：按 `---` 分页，可为整页文字或追加按钮绑定 `run_command` 点击指令，点击后以点击者身份执行）、`sign`（告示牌内嵌指令，`/setblock` 与 `/give` 两种形态）、`drop`（战利品掉落物）、`selector`（目标选择器，可复制为片段或嵌入其他指令）。
@@ -546,6 +549,8 @@ cpolar http 8790
 ---
 
 ## Changelog
+
+- **2026-12-30 — 复核外部第二轮检查报告（10 项修正）并完成改后复查。** 按真实官方服务端结果逐项修正：① 1.21.5+ 文本组件 `hover_event` 的 `show_text` 载荷键名由 `text` 改为 `value`（1.21.5 与 26.4.1 实测 `text` 报错、`value` 通过，修复成书等悬停提示失效）；② `/place feature` 与 1.18.2 `/placefeature` 默认地物由不存在的 `minecraft:trees_oak` 改为实测可放置的 `minecraft:oak`；③ `/place jigsaw` 修复参数错位，新增目标池名（`<target>` 资源位置）字段，按 `<pool> <target> <max_depth> <pos>` 输出；④ `/place template` 旋转与镜像下拉控件接入输出（`none / clockwise_90 / clockwise_180 / counterclockwise_90` 与 `none / left_right / front_back`），`/place` 表单按类型联动显隐相关字段；⑤ `/item modify` 修饰器按版本分支：26.3+ 用 `{type:"minecraft:set_count",count:5}`，1.20.5–26.2 保持 `{function:...}`（实测 26.2 及以下只认 `function`），1.20.4 及更早不支持内联 SNBT、默认改用资源位置 ID（`minecraft:example`），非 `{` 输入不再被强行包花括号；⑥ `/tick sprint` 步进量留空自动补 `1t`（裸 `sprint` 非可执行终点）；⑦ `/data` 切换 `dtype` / `srcKind` 自动刷新目标默认值并在 build 兜底错配（block → `~ ~ ~`、entity → `@s`、storage → `test:data`）；⑧ 验证器 CORS 在保留同源与管理指令黑名单的同时，放行本机回环任意端口来源（`127.0.0.1` / `localhost` / `[::1]`），并让 `ALLOW_ORIGIN=*` 真正表示通配，且就绪后先跑标记热身指令以避开冷启动初次存档窗口（复查实测发现），同步修正文档；⑨ 前端路由 `#/v/<未知>` 不再回落到 26.4 档案，直接回首页；⑩ 首页终端演示 `/give` 指令补齐空格、逗号并改用 1.21.5+ 结构化 SNBT `custom_name`，README 入口数由 108 更正为实测的 107（59 专属表单 + 5 工具表单 + 43 向导）。全部修复均通过浏览器交互断言与官方服务端实测复查。
 
 - **2026-12-25 — 全面给数值输入加上限制，修复物品模型冲突与耐久/堆叠冲突。** 所有数字输入框现在都带真实范围并会截断：`F.number` 输出 `min`/`max`/`data-int`，`app.js` 在 `input`/`change` 及表单渲染后立即截断，各 build 也做兜底，越界值不会再写进指令。范围来自 1.21.5 官方服务端实测：`max_stack_size` 为 **1–99**（100、0、-1 都报 “Value must be within range [1;99]”），`effect` 时长 1–1000000、等级 0–255，附魔等级 1–255，`damage`/`max_damage` 0–2147483647，`written_book_content.generation` 0–3，`enchantable.value` ≥1，`consume_seconds` ≥0，`fireworks.flight_duration` 0–255；实体侧的 `CanBreakDoors`/`IsBaby` 等字节开关限制为 **0–1**。字段在 `entity-nbt.js` / `item-nbt.js` 中带 `range`，控件读取它。物品模型冲突已修：`item_model` 与 `custom_model_data` 之前在通用组件与模型区重复出现，前一个会悄悄覆盖后一个；现已只保留模型区一处，`/give` 里只有一个 `item_model` 输入框。验证时还发现并被服务端拒绝的真问题：`Item cannot be both damageable and stackable`——耐久物品（钻石剑等）现在不再输出 `max_stack_size`，石头类物品仍可用。`/weather` 时长、`/time` 刻数、`/replaceitem` 数量、`/data` 字符串位置与选择器 `limit` 也补上了同样的限制。另外修复 `use_remainder`：裸填物品 ID（如 `minecraft:egg`）会被原样拼进指令，被 26.4.1 服务端判为 “Malformed 'minecraft:use_remainder' component” 报错；现自动规范为物品堆栈 `{id:'minecraft:egg',count:1}`，已写成 compound/list 的值原样保留。并在 26.4.1 服务端复验了该用户指令：真正的错误只有 `use_remainder=minecraft:egg` 这一处（需加引号或写 compound），`minecraft:step_height` 是正确的属性 ID（`minecraft:generic.step_height` 才会被拒），且 step_height 是 0–10 的范围属性（默认 0.6，已从 26.4.1 服务端 jar 确认），amount 1024 能跑但会被钳到 10。
 

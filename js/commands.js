@@ -315,7 +315,7 @@
       if (spec.strikethrough) p.push('strikethrough:1b');
       if (spec.obfuscated) p.push('obfuscated:1b');
       if (spec.click) p.push(`click_event:{action:'run_command',command:${F.snbt(spec.click)}}`);
-      if (spec.hover) p.push(`hover_event:{action:'show_text',text:${F.snbt(spec.hover)}}`);
+      if (spec.hover) p.push(`hover_event:{action:'show_text',value:${typeof spec.hover === 'string' ? F.snbt(spec.hover) : C.compSnbt(spec.hover)}}`);
       if (spec.extra && spec.extra.length) p.push(`extra:[${spec.extra.map(x => C.compSnbt(x)).join(',')}]`);
       return `{${p.join(',')}}`;
     },

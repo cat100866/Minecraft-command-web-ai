@@ -202,22 +202,42 @@
     render(pid) {
       return F.section('生成类型', '', F.segment('ptype', '类型', [{ v: 'structure', l: 'structure · 结构' }, { v: 'feature', l: 'feature · 地物' }, { v: 'template', l: 'template · 模板' }, { v: 'jigsaw', l: 'jigsaw · 拼图' }], 'structure') +
         F.picker('structure', 'structure', '选择结构', 'minecraft:village_plains', { badge: MC.pickerRows('structure').length + ' 种' }) +
-        F.text('feature', 'feature 地物 ID（feature 类型）', 'minecraft:trees_oak', { optional: true, mono: true, placeholder: 'minecraft:ore_diamond' }) +
+        F.text('feature', 'feature 地物 ID（feature 类型）', 'minecraft:oak', { optional: true, mono: true, placeholder: 'minecraft:oak' }) +
         F.text('template', 'template 模板 ID（template 类型）', 'minecraft:village/plains/houses/plains_small_house_1', { optional: true, mono: true }) +
+        F.select('rotation', 'template 旋转', [{ v: 'none', l: 'none' }, { v: 'clockwise_90', l: 'clockwise_90' }, { v: 'clockwise_180', l: 'clockwise_180' }, { v: 'counterclockwise_90', l: 'counterclockwise_90' }], 'none') +
+        F.select('mirror', 'template 镜像', [{ v: 'none', l: 'none' }, { v: 'left_right', l: 'left_right' }, { v: 'front_back', l: 'front_back' }], 'none') +
         F.text('pool', 'jigsaw 模板池 ID', 'minecraft:village/plains/town_centers', { optional: true, mono: true }) +
+        F.text('jtarget', 'jigsaw 目标池名（target，资源位置）', 'minecraft:street', { optional: true, mono: true, help: 'jigsaw 连接用的目标池命名空间 ID（resource_location），不是坐标。' }) +
         F.grid(F.coords('pos', '生成坐标', ['~', '~', '~']) +
           F.text('depth', 'jigsaw 最大深度', '6', { mono: true, optional: true }), 2), { icon: 'map' });
+    },
+    afterRender(rootEl) {
+      const q = n => rootEl.querySelector('[name="' + n + '"]');
+      const show = (name, yes) => { const e = q(name), f = e && e.closest('.field'); if (f) f.classList.toggle('hidden', !yes); };
+      const sync = () => {
+        const t = q('ptype') ? q('ptype').value : 'structure';
+        show('structure', t === 'structure');
+        show('feature', t === 'feature');
+        show('template', t === 'template');
+        show('rotation', t === 'template');
+        show('mirror', t === 'template');
+        show('pool', t === 'jigsaw');
+        show('jtarget', t === 'jigsaw');
+        show('depth', t === 'jigsaw');
+      };
+      ['ptype'].forEach(n => { const e = q(n); if (e) { e.addEventListener('change', sync); e.addEventListener('input', sync); } });
+      sync();
     },
     build(pid) {
       const type = val('ptype', 'structure'), pos = coords('pos', '~ ~ ~');
       if (type === 'structure') return `/place structure ${val('structure', 'minecraft:village_plains') || 'minecraft:village_plains'} ${pos}`;
-      if (type === 'feature') return `/place feature ${val('feature', 'minecraft:trees_oak') || 'minecraft:trees_oak'} ${pos}`;
+      if (type === 'feature') return `/place feature ${val('feature', 'minecraft:oak') || 'minecraft:oak'} ${pos}`;
       if (type === 'template') {
-        const rot = val('rotation', 'none'), mir = val('mirror', 'none');
-        return `/place template ${val('template', 'minecraft:village/plains/houses/plains_small_house_1')} ${pos} none none`;
+        const rot = val('rotation', 'none') || 'none', mir = val('mirror', 'none') || 'none';
+        return `/place template ${val('template', 'minecraft:village/plains/houses/plains_small_house_1')} ${pos} ${rot} ${mir}`;
       }
       const depth = val('depth', '6') || '6';
-      return `/place jigsaw ${val('pool', 'minecraft:village/plains/town_centers')} ${pos} ${depth} ${pos}`;
+      return `/place jigsaw ${val('pool', 'minecraft:village/plains/town_centers')} ${val('jtarget', 'minecraft:street') || 'minecraft:street'} ${depth} ${pos}`;
     }
   });
 
@@ -270,8 +290,8 @@
   MC.defCmd({
     id: 'placefeature', cat: 'world', icon: 'map', name: '生成地物（旧版）', usage: '/placefeature <地物> [坐标]', since: '1.18.2', removed: '1.19',
     desc: '1.18.2 的地物生成指令，1.19 起由 /place feature 取代。',
-    render() { return F.section('生成地物', '', F.text('feature', '地物 ID', 'minecraft:trees_oak', { mono: true }) + F.coords('pos', '坐标', ['~', '~', '~']), { icon: 'map' }); },
-    build() { return `/placefeature ${val('feature', 'minecraft:trees_oak') || 'minecraft:trees_oak'} ${coords('pos', '~ ~ ~')}`; }
+    render() { return F.section('生成地物', '', F.text('feature', '地物 ID', 'minecraft:oak', { mono: true }) + F.coords('pos', '坐标', ['~', '~', '~']), { icon: 'map' }); },
+    build() { return `/placefeature ${val('feature', 'minecraft:oak') || 'minecraft:oak'} ${coords('pos', '~ ~ ~')}`; }
   });
   MC.defCmd({
     id: 'replaceitem', cat: 'item', icon: 'box', name: '替换物品栏（旧版）', usage: '/replaceitem entity <目标> <槽位> <物品> [数量]', since: '1.8', removed: '1.17',

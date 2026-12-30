@@ -87,8 +87,8 @@
   function heroCommandMock() {
     // 语法着色仅用于展示
     const parts = [
-      ['cmd', '/give'], ['arg', '@s'], ['item', 'minecraft:diamond_sword'],
-      ['br', '['], ['comp', 'enchantments'], ['op', '='], ['val', '{sharpness:5}'], ['br', ','], ['comp', 'custom_name'], ['op', '='], ['str', "'{\"text\":\"破晓\"}'"], ['comp', 'unbreakable'], ['op', '='], ['val', '{}'], ['br', ']'], ['arg', ' 1']
+      ['cmd', '/give'], ['arg', ' @s'], ['item', ' minecraft:diamond_sword'],
+      ['br', '['], ['comp', 'enchantments'], ['op', '='], ['val', '{sharpness:5}'], ['br', ','], ['comp', 'custom_name'], ['op', '='], ['str', "{text:'破晓'}"], ['br', ','], ['comp', 'unbreakable'], ['op', '='], ['val', '{}'], ['br', ']'], ['arg', ' 1']
     ];
     return parts.map(p => `<span class="tk-${p[0]}">${esc(p[1])}</span>`).join('');
   }
@@ -809,7 +809,7 @@
     if (!raw) { showLanding(); return; }
     const parts = raw.split('/').filter(Boolean).map(decodeURIComponent);
     if (parts[0] === 'v' && parts[1]) {
-      const p = V.byId[parts[1]] || (V.resolve(parts[1]) && V.resolve(parts[1]).id ? V.byId[(V.resolve(parts[1]) || {}).id] : null);
+      const p = V.byId[parts[1]] || (V.releaseToProfile[parts[1]] ? V.byId[V.releaseToProfile[parts[1]]] : null);
       if (!p) { showLanding(); return; }
       const rel = parts[2] && p.releases.indexOf(parts[2]) >= 0 ? parts[2] : (App.lastRelease[p.id] || p.releases[0]);
       showModifier(p.id, rel, parts[3] || null);

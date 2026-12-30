@@ -6,6 +6,18 @@
   const int = (v, d = 0) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? n : d; };
   const float = (v, d = 0) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
   const wrap = (s, l, r) => { s = String(s || '').trim(); if (!s) return ''; if (s.startsWith(l) && s.endsWith(r)) return s; return l + s.replace(new RegExp('^' + (l === '{' ? '\\{' : '\\[')), '').replace(new RegExp((r === '}' ? '\\}' : '\\]') + '$'), '') + r; };
+  // /item modify：26.3 起内联修饰器键名由 function 改为 type；1.20.4 及更早不支持内联 SNBT，只收资源位置 ID
+  const itemModDefault = pid => V.before(pid, '1.20.5') ? 'minecraft:example' : (V.atLeast(pid, '26.3') ? '{type:"minecraft:set_count",count:5}' : '{function:"minecraft:set_count",count:5}');
+  MC.dataKindDefault = kind => kind === 'block' ? '~ ~ ~' : kind === 'storage' ? 'test:data' : '@s';
+  // 切换 dtype/srcKind 或手动改错目标类型时的兜底：方块须为 3 维坐标，命令存储不能是选择器/坐标
+  MC.dataFixTarget = (kind, raw) => {
+    const d = MC.dataKindDefault(kind), t = String(raw || '').trim();
+    if (!t) return d;
+    if (kind === 'block') return (/^@/.test(t) || t.split(/\s+/).length !== 3) ? d : t;
+    if (kind === 'storage') return (/^@/.test(t) || /[~^]/.test(t) || /\s/.test(t)) ? d : t;
+    if (/^@/.test(t)) return t;
+    return (/[\s~^]/.test(t) || t.indexOf(':') >= 0) ? d : t;
+  };
 
   // ══════════ /item 物品栏编辑 ══════════
   MC.defCmd({
@@ -25,7 +37,7 @@
           F.grid(F.number('count', '物品数量（with）', 1, { min: 1, max: 6400 }) +
             F.text('srcTarget', '来源：方块坐标 / 实体选择器', '~ ~ ~', { mono: true, help: 'from_block 填坐标；from_entity 填选择器。' }), 2) +
           F.text('srcSlot', '来源槽位（from_*）', 'container.0', { mono: true, help: '来源容器或实体的槽位，如 container.0、weapon.mainhand。' }) +
-          F.textarea('modifier', '战利品修饰器（modify 模式）', '{function:"minecraft:set_count",count:5}', { mono: true, rows: 2, help: '使用 SNBT 内联物品修饰器或引用数据包物品修饰器 ID。' }), { icon: 'wand' });
+          F.textarea('modifier', '战利品修饰器（modify 模式）', itemModDefault(pid), { mono: true, rows: 2, help: '26.3+ 内联修饰器用 <code>type</code>；1.20.5–26.2 用 <code>function</code>；1.20.4 及更早只收数据包修饰器 ID（如 <code>minecraft:example</code>）。也可直接填资源位置 ID 引用。' }), { icon: 'wand' });
     },
     afterRender(rootEl) {
       const tt = rootEl.querySelector('[name="targetType"]'), tg = rootEl.querySelector('[name="target"]');
@@ -37,7 +49,11 @@
       const act = val('act', 'replace'), tt = val('targetType', 'entity'), slot = val('slot', 'weapon.mainhand') || 'weapon.mainhand';
       let target = val('target', '@s') || '@s';
       if (tt === 'block' && /^@/.test(target.trim())) target = '~ ~ ~'; // 方块目标收到选择器默认值时回退坐标
-      if (act === 'modify') return `/item modify ${tt} ${target} ${slot} ${wrap(val('modifier', '{function:"minecraft:set_count",count:5}'), '{', '}')}`;
+      if (act === 'modify') {
+        const modRaw = (val('modifier', '') || itemModDefault(pid)).trim();
+        const mod = modRaw.startsWith('{') ? wrap(modRaw, '{', '}') : modRaw;
+        return `/item modify ${tt} ${target} ${slot} ${mod}`;
+      }
       const src = val('source', 'with');
       let tail;
       if (src === 'from_block') {
@@ -102,6 +118,17 @@
         toggle('srcEnd', isMod && src === 'string');
       };
       ['act', 'mop', 'source'].forEach(n => { const e = q(n); if (e) { e.addEventListener('change', sync); e.addEventListener('input', sync); } });
+      const dtype = q('dtype'), target = q('target'), srcKind = q('srcKind'), srcTarget = q('srcTarget');
+      if (dtype && target) {
+        const onDtype = () => { target.value = MC.dataKindDefault(dtype.value); };
+        dtype.addEventListener('change', onDtype);
+        dtype.addEventListener('input', onDtype);
+      }
+      if (srcKind && srcTarget) {
+        const onSrcKind = () => { srcTarget.value = MC.dataKindDefault(srcKind.value); };
+        srcKind.addEventListener('change', onSrcKind);
+        srcKind.addEventListener('input', onSrcKind);
+      }
       sync();
       if (!rootEl.querySelector('#entpath-box')) return;
       MC.EntFields.bind(rootEl);
@@ -115,7 +142,8 @@
       }
     },
     build(pid) {
-      const act = val('act', 'get'), dtype = val('dtype', 'entity'), target = val('target', '@s') || '@s', path = val('path', ''), scale = float(val('scale', '1'), 1);
+      const act = val('act', 'get'), dtype = val('dtype', 'entity'), path = val('path', ''), scale = float(val('scale', '1'), 1);
+      const target = MC.dataFixTarget(dtype, val('target', ''));
       if (act === 'get') return `/data get ${dtype} ${target}${path ? ' ' + path : ''}${scale !== 1 ? ' ' + scale : ''}`;
       if (act === 'merge') return `/data merge ${dtype} ${target} ${wrap(val('nbt', '{}'), '{', '}')}`;
       if (act === 'remove') return `/data remove ${dtype} ${target}${path ? ' ' + path : ''}`;
@@ -125,13 +153,13 @@
         tail = `value ${val('value', '5') || '5'}`;
       } else if (src === 'from') {
         const kind = val('srcKind', 'entity');
-        const tgt = val('srcTarget', '@s') || '@s';
+        const tgt = MC.dataFixTarget(kind, val('srcTarget', ''));
         const sp = val('srcPath', '');
         // from 的来源路径可省略（取整个来源）
         tail = `from ${kind} ${tgt}` + (sp ? ` ${sp}` : '');
       } else if (src === 'string') {
         const kind = val('srcKind', 'entity');
-        const tgt = val('srcTarget', '@s') || '@s';
+        const tgt = MC.dataFixTarget(kind, val('srcTarget', ''));
         const sp = val('srcPath', '') || '';
         const stv = val('srcStart', ''), env = val('srcEnd', '');
         const st = stv === '' ? '' : String(Math.max(0, Math.min(2147483647, int(stv, 0))));
@@ -307,13 +335,14 @@
     id: 'tick', cat: 'data', icon: 'clock', name: '游戏刻控制', usage: '/tick freeze|unfreeze|query|rate|step|sprint', desc: '冻结、单步、查询或调整游戏刻速率，常用于红石调试与慢动作展示。',
     render() {
       return F.section('游戏刻', '', F.segment('act', '操作', [{ v: 'query', l: 'query · 查询' }, { v: 'freeze', l: 'freeze · 冻结' }, { v: 'unfreeze', l: 'unfreeze · 解冻' }, { v: 'step', l: 'step · 单步' }, { v: 'sprint', l: 'sprint · 快进' }, { v: 'rate', l: 'rate · 设置速率' }], 'query') +
-        F.grid(F.text('time', 'step / sprint 步进量', '', { optional: true, mono: true, placeholder: '20、20t、3d；填 stop 提前停止' }) +
+        F.grid(F.text('time', 'step / sprint 步进量', '', { optional: true, mono: true, placeholder: '20t、3d；sprint 留空默认 1t；sprint stop 提前停止', help: 'step 留空默认推进 1t；sprint 必须带步进量或 stop（留空自动补 1t）。' }) +
           F.number('rate', 'rate · 每刻目标速率', 20, { min: 1, max: 10000, step: 1 }), 2), { icon: 'clock' });
     },
     build() {
       const act = val('act', 'query'), t = val('time', '');
       if (act === 'rate') return `/tick rate ${Math.max(1, Math.floor(float(val('rate', '20'), 20)))}`;
-      if (act === 'step' || act === 'sprint') return `/tick ${act}${t ? ' ' + t : ''}`;
+      if (act === 'sprint') return `/tick sprint ${t || '1t'}`;
+      if (act === 'step') return `/tick step${t ? ' ' + t : ''}`;
       return `/tick ${act}`;
     }
   });

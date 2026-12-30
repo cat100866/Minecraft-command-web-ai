@@ -16,7 +16,7 @@ MC 指令工坊 · 可选的服务端语法验证器（仅依赖 Python 标准�
   JAVA=/path/to/java SERVER_JAR=/path/to/server-26.4.1.jar SERVER_DIR=/path/to/server-dir \
       python3 server/validator.py
 环境变量：
-  HOST（默认 127.0.0.1）  PORT（默认 8765）  ALLOW_ORIGIN（默认 *，可设为你的站点地址）
+  HOST（默认 127.0.0.1）  PORT（默认 8765）  ALLOW_ORIGIN（默认空：仅同源及本机回环来源；可设 * 或逗号分隔白名单）
   MC_MEM（默认 1G）  BOOT_TIMEOUT（默认 240 秒）  CMD_WAIT（默认 0.55 秒）
 """
 import json
@@ -33,8 +33,10 @@ SERVER_JAR = os.environ.get('SERVER_JAR', '')
 SERVER_DIR = os.environ.get('SERVER_DIR', os.getcwd())
 HOST = os.environ.get('HOST', '127.0.0.1')
 PORT = int(os.environ.get('PORT', '8765'))
-# B7：默认只接受同源 / 本机来源；如需跨域请显式设置 ALLOW_ORIGIN（逗号分隔白名单）
+# B7：默认只接受同源 / 本机来源；如需跨域请显式设置 ALLOW_ORIGIN（* 或逗号分隔白名单）
 ALLOW_ORIGIN = os.environ.get('ALLOW_ORIGIN', '')
+# 本机回环来源（任意端口）：python -m http.server 8788 等静态服务直连 8765 也应放行
+LOCAL_ORIGIN_RE = re.compile(r'^https?://(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?$', re.I)
 MC_MEM = os.environ.get('MC_MEM', '1G')
 BOOT_TIMEOUT = float(os.environ.get('BOOT_TIMEOUT', '240'))
 CMD_WAIT = float(os.environ.get('CMD_WAIT', '0.55'))
@@ -117,6 +119,22 @@ class Console:
             threading.Thread(target=self._reader, args=(proc,), daemon=True).start()
             if not self.ready.wait(BOOT_TIMEOUT):
                 raise RuntimeError('服务端在 %d 秒内没有就绪，请查看 %s/logs/latest.log' % (BOOT_TIMEOUT, SERVER_DIR))
+            # 冷启动打印 Done 后，26.x 首个 tick 与初次存档可能阻塞服务端线程 1~2 秒；
+            # 先用唯一标记指令等到真实回执，避免「重启后第一条指令」误判为无法判定
+            try:
+                with self.lock:
+                    ws = self.serial
+                self.proc.stdin.write('say __VALIDATOR_WARMUP__\n')
+                self.proc.stdin.flush()
+                wdead = time.time() + 20
+                while time.time() < wdead and self.alive():
+                    with self.lock:
+                        got = any(n > ws and '__VALIDATOR_WARMUP__' in t for n, t in self.lines)
+                    if got:
+                        break
+                    time.sleep(0.1)
+            except Exception:
+                pass
             # B8.1：版本行可能被 bundler 解压输出挤出前 60 行，改在全量日志里兜底查找
             if not self.version:
                 for _, ln in self.lines:
@@ -229,16 +247,19 @@ class Handler(BaseHTTPRequestHandler):
     server_version = 'MCGenValidator/1.0'
 
     def _allowed_origin(self):
-        """B7：默认仅同源或本机来源，杜绝任意恶意网页驱动本地服务端控制台。"""
+        """B7：默认放行同源与本机回环任意端口来源，杜绝外部恶意网页驱动本地服务端控制台。"""
         origin = self.headers.get('Origin')
         if not origin:
             return None
         host = self.headers.get('Host', '')
-        allow = {'http://' + host, 'https://' + host}
-        for item in ALLOW_ORIGIN.split(','):
-            if item.strip():
-                allow.add(item.strip())
-        return origin if origin in allow else None
+        if host and origin in ('http://' + host, 'https://' + host):
+            return origin
+        if LOCAL_ORIGIN_RE.match(origin):
+            return origin
+        items = [item.strip() for item in ALLOW_ORIGIN.split(',') if item.strip()]
+        if '*' in items or origin in items:
+            return origin
+        return None
 
     def _cors(self):
         origin = self._allowed_origin()
