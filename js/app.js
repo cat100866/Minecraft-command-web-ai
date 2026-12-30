@@ -646,14 +646,18 @@
     const v = App.config.validate || {}; if (!v.enabled || !v.url) return;
     const out = $('#pv-valid'); const pid = App.state.pid;
     if (pid !== '26.4' && pid !== '26.4.1') { out.textContent = '验证服务基于 26.4.1 官方服务端，仅支持 26.4.1 版本'; out.className = 'pv-valid warn'; return; }
-    if (!App.lastComplete || !App.lastCmd) { out.textContent = '指令尚未完成，无法验证'; out.className = 'pv-valid warn'; return; }
-    if (App.lastCmd.charAt(0) !== '/') { out.textContent = '这是可粘贴的片段（如选择器），不是完整指令，无需服务端验证'; out.className = 'pv-valid warn'; return; }
+    // B5：验证的必须是输入框里显示的指令，与「复制」保持一致
+    const cmd = App.editorDirty ? String($('#cmd-out').value || '').trim() : App.lastCmd;
+    if (!App.lastComplete && !App.editorDirty) { out.textContent = '指令尚未完成，无法验证'; out.className = 'pv-valid warn'; return; }
+    if (!cmd) { out.textContent = '指令为空，无法验证'; out.className = 'pv-valid warn'; return; }
+    if (cmd.charAt(0) !== '/') { out.textContent = '这是可粘贴的片段（如选择器），不是完整指令，无需服务端验证'; out.className = 'pv-valid warn'; return; }
     if (App.state.cmd === 'publish' || App.state.cmd === 'unpublish') { out.textContent = '该指令仅在单人游戏的内置服务端中有效，专用服务端验证器无法验证（语法来自官方命令树）'; out.className = 'pv-valid warn'; return; }
     out.textContent = '正在发送到服务端验证…'; out.className = 'pv-valid';
     try {
-      const res = await fetch(v.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: App.state.release, command: App.lastCmd }) });
+      const res = await fetch(v.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: App.state.release, command: cmd }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+      if (data.undetermined) { out.textContent = '? 无法判定：' + (data.message || '未在等待窗口内收到服务端输出'); out.className = 'pv-valid warn'; return; }
       out.textContent = (data.ok ? '✓ 语法通过：' : '✗ 语法被拒绝：') + (data.message || '');
       out.className = 'pv-valid ' + (data.ok ? 'ok' : 'bad');
     } catch (e) { out.textContent = '无法连接验证服务：' + (e.message || e); out.className = 'pv-valid warn'; }

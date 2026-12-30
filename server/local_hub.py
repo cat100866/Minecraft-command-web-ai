@@ -37,6 +37,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+import re
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 HOP_BY_HOP = {
@@ -45,6 +46,15 @@ HOP_BY_HOP = {
     "content-length",
 }
 SKIP_FORWARD = HOP_BY_HOP | {"accept-encoding", "origin", "referer"}
+
+# B7：/validate 代理同样拦截管理类命令，避免恶意页面经同源网关绕过验证器限制
+BLOCKED_COMMANDS = frozenset((
+    "stop", "op", "deop", "ban", "ban-ip", "pardon", "pardon-ip", "whitelist",
+    "save-off", "save-all", "save-on", "kick", "reload", "restart", "shutdown",
+    "debug", "publish", "unpublish",
+))
+ALLOWED_ORIGINS = frozenset(x.strip() for x in os.environ.get("ALLOW_ORIGIN", "").split(",") if x.strip())
+LOCAL_ORIGIN = re.compile(r"^http://(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$")
 
 
 class HubHandler(SimpleHTTPRequestHandler):
@@ -57,20 +67,33 @@ class HubHandler(SimpleHTTPRequestHandler):
     def log_message(self, fmt, *args):
         sys.stderr.write("  %s - %s\n" % (self.address_string(), fmt % args))
 
+    def _origin_allowed(self, origin):
+        """B7：只放行同源、本机或显式白名单来源，拒绝任意第三方网页。"""
+        if not origin:
+            return True
+        if origin in ALLOWED_ORIGINS or LOCAL_ORIGIN.match(origin):
+            return True
+        host = self.headers.get("Host", "")
+        return bool(host) and origin in ("http://" + host, "https://" + host)
+
     def _cors_headers(self):
         origin = self.headers.get("Origin")
+        allowed = self._origin_allowed(origin)
         req_headers = self.headers.get("Access-Control-Request-Headers") or (
             "Authorization, Content-Type, Accept, api-key, x-api-key, "
             "OpenAI-Organization, OpenAI-Project"
         )
-        return [
-            ("Access-Control-Allow-Origin", origin or "*"),
+        out = [
             ("Vary", "Origin"),
             ("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS, HEAD"),
             ("Access-Control-Allow-Headers", req_headers),
             ("Access-Control-Max-Age", "600"),
-            ("Access-Control-Allow-Private-Network", "true"),
         ]
+        if allowed:
+            if origin:
+                out.insert(0, ("Access-Control-Allow-Origin", origin))
+            out.append(("Access-Control-Allow-Private-Network", "true"))
+        return out
 
     def _json(self, code, obj):
         data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
@@ -121,6 +144,8 @@ class HubHandler(SimpleHTTPRequestHandler):
     def do_POST(self):
         kind = self._route()
         if kind:
+            if not self._origin_allowed(self.headers.get("Origin")):
+                return self._json(403, {"error": {"message": "来源未被允许，拒绝访问本地网关"}})
             return self._proxy(kind)
         return self._json(404, {"error": {"message": "404 未找到：" + self.path}})
 
@@ -133,6 +158,24 @@ class HubHandler(SimpleHTTPRequestHandler):
         target = self.upstream if kind == "ai" else self.validator
         if not target:
             return self._json(404, {"error": {"message": "本地网关未配置该代理目标"}})
+        if kind == "validator" and self.command == "POST":
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                raw = self.rfile.read(n) if n > 0 else b""
+                payload = json.loads(raw.decode("utf-8") or "{}") if raw else {}
+            except Exception:
+                raw, payload = b"", {}
+            # 缓存原始请求体，避免二次读取
+            self._cached_body = raw
+            words = str(payload.get("command", "")).lstrip("/").split()
+            blocked = set(words[:1])
+            if "run" in words:
+                ri = words.index("run")
+                if ri + 1 < len(words):
+                    blocked.add(words[ri + 1].lower().lstrip("/"))
+            bad = next((w.lower() for w in blocked if w.lower().lstrip("/") in BLOCKED_COMMANDS), None)
+            if bad:
+                return self._json(403, {"ok": False, "error": "出于安全考虑，禁止执行管理指令 /%s" % bad})
 
         # 读取请求体
         body = None
@@ -141,7 +184,9 @@ class HubHandler(SimpleHTTPRequestHandler):
                 n = int(self.headers.get("Content-Length") or 0)
             except ValueError:
                 n = 0
-            body = self.rfile.read(n) if n > 0 else b""
+            body = getattr(self, "_cached_body", None)
+            if body is None:
+                body = self.rfile.read(n) if n > 0 else b""
 
         u = urllib.parse.urlsplit(self.path)
         t = urllib.parse.urlsplit(target)

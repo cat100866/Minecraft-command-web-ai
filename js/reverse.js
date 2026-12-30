@@ -176,6 +176,11 @@
       if (used && used.has(i)) continue;
       const a = prev[i] || '', b = next[i] || '';
       if (a === b) continue;
+      // B6：新增的 token（原命令对应位置为空）不能拿去匹配任意空控件（如 custom_name）
+      if (!a) {
+        issues.push('第 ' + i + ' 段「' + b + '」找不到对应表单项，修改可能无法执行');
+        continue;
+      }
       let cand = ctrls.find(c => !taken.has(c.el) && c.kind !== 'checkbox' && c.kind !== 'hidden' && c.value.trim() === a) ||
         ctrls.find(c => !taken.has(c.el) && c.kind !== 'checkbox' && c.kind !== 'hidden' && normId(c.value) === normId(a));
       if (!cand) cand = ctrls.find(c => !taken.has(c.el) && c.kind === 'hidden' && c.value.trim() === a) ||
@@ -292,26 +297,31 @@
         }
         // 解析 [{id:...,lvl:...}] 或 {sharpness:5}
         let list = [];
-        const listStr = val.replace(/^\[|\]$/g, '');
+        // B1：映射式 {sharpness:5} 要剥花括号，不能沿用剥方括号的 listStr
+        const listStr = val.startsWith('{') ? val.replace(/^\{|\}$/g, '') : val.replace(/^\[|\]$/g, '');
+        const stripSuffix = x => String(x == null ? '' : x).trim().replace(/[sSbBlLfFdD]$/, '');
         if (val.startsWith('[')) {
           list = splitTop(listStr, ',').map(item => {
             const inner = item.replace(/^\{|\}$/g, '');
             const parts = splitTop(inner, ',').map(p => splitFirst(p, ':'));
             const idp = parts.find(p => p[0] === 'id'), lvlp = parts.find(p => p[0] === 'lvl');
-            return { id: idp ? unquote(idp[1]) : '', lvl: lvlp ? Number(unquote(lvlp[1])) : 1 };
+            // B2：旧版 NBT 的 16s / 5s 带 SNBT 数值类型后缀
+            return { id: idp ? unquote(idp[1]) : '', lvl: lvlp ? (Number(stripSuffix(unquote(lvlp[1]))) || 1) : 1 };
           }).filter(x => x.id);
         } else if (val.startsWith('{')) {
           list = splitTop(listStr, ',').map(p => {
             const [k, l] = splitFirst(p, ':');
-            return { id: unquote(k), lvl: Number(unquote(l)) || 1 };
+            return { id: unquote(k), lvl: Number(stripSuffix(unquote(l))) || 1 };
           }).filter(x => x.id);
         }
         list.forEach(e => {
           let id = unquote(e.id).replace(/^minecraft:/, '');
-          if (V.isLegacy(pid) && /^\d+$/.test(id)) {
+          // B2：仅对纯数字 id 剥后缀，避免误伤 thorns 等以 s 结尾的附魔名
+          const numId = stripSuffix(id);
+          if (V.isLegacy(pid) && /^\d+$/.test(numId)) {
             const rev = {};
             Object.keys(MC.ENCH_NUM || {}).forEach(k => { rev[MC.ENCH_NUM[k]] = k; });
-            id = rev[Number(id)] || id;
+            id = rev[Number(numId)] || numId;
           }
           enchRows.push({ id: id ? 'minecraft:' + id : '', lvl: e.lvl });
         });
