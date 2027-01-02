@@ -772,3 +772,30 @@ body.picker-open, body.modal-open { overflow: hidden; }
 .inp-btn-pick:hover { color: var(--accent); border-color: var(--accent); }
 .entf-item.entf-no-label .entf-head { justify-content: flex-end; }
 .entf-item.entf-no-label .entf-head .mini-badge { margin-right: auto; }
+
+/* 基岩版入口卡片 */
+.bed-banner {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px;
+  padding: 28px 32px; border-radius: 16px;
+  border: 1px solid rgba(52, 209, 122, .35);
+  background: linear-gradient(135deg, rgba(20, 52, 34, .92), rgba(16, 28, 36, .94));
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .25);
+}
+.bed-banner-info { flex: 1 1 480px; max-width: 780px; }
+.bed-banner-info h2 { margin: 8px 0 10px; font-size: clamp(20px, 2.4vw, 28px); }
+.bed-banner-info p { color: var(--muted, #a7b8ad); line-height: 1.7; margin: 0 0 6px; }
+.bed-banner-stats { display: grid; grid-template-columns: repeat(2, minmax(120px, 1fr)); gap: 12px; flex: 0 1 300px; }
+.bed-banner-stats > div {
+  background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255,  .08);
+  border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; align-items: flex-start;
+}
+.bed-banner-stats strong { font-size: 24px; color: #34d17a; line-height: 1.2; }
+.bed-banner-stats span { font-size: 12px; opacity: .8; margin-top: 4px; }
+.side-note a { color: #34d17a; text-decoration: underline; }
+
+/* 基岩版表单增强 */
+.b-sel-more { margin-top: 8px; border: 1px dashed var(--line-strong, rgba(255,255,255,.18)); border-radius: 10px; padding: 8px 12px; }
+.b-sel-more summary { cursor: pointer; font-size: 13px; color: var(--muted, #a7b8ad); user-select: none; }
+.b-sel-more .b-sel-body { margin-top: 10px; }
+.b-chip-examples { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.b-chip-full { white-space: normal; text-align: left; height: auto; line-height: 1.45; padding-top: 7px; padding-bottom: 7px; }

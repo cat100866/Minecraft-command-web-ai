@@ -14,8 +14,12 @@
     { id: 'all', name: '全部' }, { id: 'legacy', name: '怀旧 1.0 – 1.12.2' }, { id: 'classic', name: '1.13 – 1.20' },
     { id: '1.21', name: '1.21 – 1.21.11' }, { id: '26', name: '26.x 新纪元' }
   ];
-  function eraOf(p) { if (p.era === 'legacy') return 'legacy'; if (p.id.indexOf('26.') === 0) return '26'; if (V.atLeast(p.id, '1.21')) return '1.21'; return 'classic'; }
-  function toneOf(p) { const e = eraOf(p); return e === 'legacy' ? 'amber' : e === 'classic' ? 'sky' : e === '1.21' ? 'violet' : 'emerald'; }
+  function isBed(pid) { return pid === 'bedrock-latest'; }
+  function catsFor(pid) { return isBed(pid) ? MC.bedrock.categories : MC.categories; }
+  function cmdMapFor(pid) { return isBed(pid) ? MC.bedrock.cmdMap : MC.cmdMap; }
+  function cmdOrderFor(pid) { return isBed(pid) ? MC.bedrock.cmdOrder : MC.cmdOrder; }
+  function eraOf(p) { if (p.era === 'bedrock') return 'bedrock'; if (p.era === 'legacy') return 'legacy'; if (p.id.indexOf('26.') === 0) return '26'; if (V.atLeast(p.id, '1.21')) return '1.21'; return 'classic'; }
+  function toneOf(p) { if (p.era === 'bedrock') return 'emerald'; const e = eraOf(p); return e === 'legacy' ? 'amber' : e === 'classic' ? 'sky' : e === '1.21' ? 'violet' : 'emerald'; }
   function isNewProfile(p) {
     if (p.id === LATEST_PROFILE.id) return true;
     return p.changes.some(c => /新增/.test(c)) && V.atLeast(p.id, '1.14');
@@ -24,19 +28,20 @@
     try { const prev = V.profiles[p.rank - 2]; if (!prev || !prev.commands || !p.commands) return 0; return p.commands.filter(c => prev.commands.indexOf(c) < 0).length + (p.changes.length ? 0 : 0); } catch (e) { return 0; }
   }
   // 伪指令（工具型表单）在某版本是否显示
-  function pseudoVisible(def, pid) { if (def.pseudo) return !def.since || V.atLeast(pid, def.since); if (def.tree) return V.available(pid, def.id); return V.available(pid, def.id); }
+  function pseudoVisible(def, pid) { if (isBed(pid)) return !!(MC.bedrock && MC.bedrock.cmdMap[def.id]); if (def.pseudo) return !def.since || V.atLeast(pid, def.since); if (def.tree) return V.available(pid, def.id); return V.available(pid, def.id); }
   function commandsFor(pid) {
     const out = [];
-    MC.cmdOrder.forEach(id => { const d = MC.cmdMap[id]; if (pseudoVisible(d, pid)) out.push(d); });
+    cmdOrderFor(pid).forEach(id => { const d = cmdMapFor(pid)[id]; if (d && pseudoVisible(d, pid)) out.push(d); });
     return out;
   }
   function sinceLabel(def) {
+    if (isBed(App.state.pid)) return '';
     const pid = MC.versions.CMD_SINCE[def.id] || def.since;
     if (!pid) return '';
     const p = V.byId[pid] || V.resolve(pid);
     return p ? p.releases[0] : '';
   }
-  function catOf(id) { return MC.categories.find(c => c.id === id) || MC.categories[0]; }
+  function catOf(id) { const cs = catsFor(App.state.pid); return cs.find(c => c.id === id) || cs[0]; }
 
   // ── 配置 ────────────────────────────────────────────────────────────────
   const LS_KEY = 'mcgen.settings.v1';
@@ -149,6 +154,26 @@
           </div>
           <div class="float-tags"><span>附魔</span><span>NBT</span><span>数据组件</span><span>选择器</span><span>结构生成</span><span>告示牌内嵌指令</span><span>属性修饰</span><span>成书</span></div>
           <div class="pixel-strip">${sampleTiles()}</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="land-section" id="bedrock-section" aria-labelledby="bedrock-title">
+      <div class="bed-banner">
+        <div class="bed-banner-info">
+          <div class="kicker">${icon('layers', 15)} MINECRAFT BEDROCK EDITION · 基岩版</div>
+          <h2 id="bedrock-title">基岩版指令生成器 · 最新版 26.71</h2>
+          <p>基岩版指令统一以最新正式版为准（客户端 26.71 / 官方服务端 1.26.71.1），无需区分历史版本。支持基岩版物品、方块、生物、效果、附魔、群系滑动选择，以及方块状态、选择器参数、基岩版 execute 链等专属语法。</p>
+          <div class="hero-cta">
+            <button type="button" class="btn primary lg" data-enter="bedrock-latest" data-release="1.26.71.1">${icon('play', 16)} 进入基岩版生成器</button>
+            <a class="btn ghost lg" href="#/v/bedrock-latest/1.26.71.1/gamerule">查看基岩版游戏规则</a>
+          </div>
+        </div>
+        <div class="bed-banner-stats">
+          <div><strong>${MC.bedrock ? MC.bedrock.cmdCount() : 0}</strong><span>基岩版指令</span></div>
+          <div><strong>${MC.bdata ? MC.bdata.items.length : 0}</strong><span>可选物品</span></div>
+          <div><strong>${MC.bdata ? MC.bdata.blocks.length : 0}</strong><span>可选方块</span></div>
+          <div><strong>${MC.bdata ? MC.bdata.entities.length : 0}</strong><span>可选实体</span></div>
         </div>
       </div>
     </section>
@@ -367,7 +392,7 @@
   App.go = go;
 
   function genShellHtml(p, rel) {
-    const cats = [{ id: 'all', name: '全部指令', icon: 'grid', tone: 'emerald' }].concat(MC.categories);
+    const cats = [{ id: 'all', name: '全部指令', icon: 'grid', tone: 'emerald' }].concat(catsFor(p.id));
     return `<div class="gen-shell" id="gen-shell">
       <aside class="gen-side">
         <a class="back-link" href="#/">${icon('arrow', 15)}<span style="transform:rotate(180deg);display:inline-flex">${icon('arrow', 15)}</span> 返回版本总控台</a>
@@ -375,13 +400,13 @@
           <div class="sv-top"><span class="sv-dot"></span><span>当前版本</span></div>
           <div class="sv-release">${esc(rel)}</div>
           <div class="sv-name">${esc(p.codename)} · ${esc(p.year)}</div>
-          <div class="sv-group">分组：${esc(p.title)}</div>
+          <div class="sv-group">${isBed(p.id) ? '版本策略：统一以最新基岩版为准' : '分组：' + esc(p.title)}</div>
           ${p.releases.length > 1 ? `<div class="sv-rels" role="group" aria-label="切换同组正式版">${p.releases.map(r => `<button type="button" class="rel-pill ${r === rel ? 'primary' : ''}" data-rel="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : ''}
         </div>
         <nav class="cat-nav" id="cat-nav" aria-label="指令分类">
           ${cats.map(c => `<button type="button" class="cat-btn ${c.id === App.state.cat ? 'active' : ''}" data-cat="${c.id}"><span class="cat-ic tone-${c.tone}">${icon(c.icon, 16)}</span><span class="cat-name">${esc(c.name)}</span><span class="cat-count" data-cat-count="${c.id}">0</span></button>`).join('')}
         </nav>
-        <div class="side-note">${icon('info', 14)}<span>只列出 <b>${esc(rel)}</b> 真实存在的指令。切换版本后，指令列表与表单语法会自动换成该版本的规则。</span></div>
+        <div class="side-note">${icon('info', 14)}<span>${isBed(p.id) ? '基岩版指令不区分历史版本，以下全部指令与参数均已通过官方基岩版服务端 1.26.71.1 实测。' : '只列出 <b>' + esc(rel) + '</b> 真实存在的指令。切换版本后，指令列表与表单语法会自动换成该版本的规则。'} <a href="${isBed(p.id) ? '#/v/26.4' : '#/v/bedrock-latest'}">${isBed(p.id) ? '切换到 Java 版' : '切换到基岩版'}</a></span></div>
       </aside>
       <div class="mobile-cmdbar" id="mobile-cmdbar">
         <button type="button" class="btn ghost small" id="list-toggle">${icon('list', 15)} <span id="list-toggle-txt">选择指令</span></button>
@@ -432,9 +457,10 @@
     $('#pv-expand').addEventListener('click', () => { const pv = $('#preview'); const on = pv.classList.toggle('expanded'); const b = $('#pv-expand'); b.textContent = on ? '收起' : '展开'; b.setAttribute('aria-expanded', on ? 'true' : 'false'); });
     // 默认命令
     const list = commandsFor(pid);
-    const want = cmdId && MC.cmdMap[cmdId] && pseudoVisible(MC.cmdMap[cmdId], pid) ? cmdId : null;
+    const cmap = cmdMapFor(pid);
+    const want = cmdId && cmap[cmdId] && pseudoVisible(cmap[cmdId], pid) ? cmdId : null;
     let pick = want;
-    if (!pick) { const keep = MC.cmdMap[App.state.cmd]; if (keep && App.state.cmd !== 'give' && pid === App.state._lastPid && pseudoVisible(keep, pid)) pick = App.state.cmd; }
+    if (!pick) { const keep = cmap[App.state.cmd]; if (keep && App.state.cmd !== 'give' && pid === App.state._lastPid && pseudoVisible(keep, pid)) pick = App.state.cmd; }
     if (!pick) pick = list.some(d => d.id === 'give') ? 'give' : (list[0] && list[0].id);
     App.state._lastPid = pid;
     App.state.cat = 'all'; App.state.q = ''; App.state.cmd = pick;
@@ -458,13 +484,14 @@
     });
     const meta = $('#clp-meta'); if (meta) meta.textContent = (cat === 'all' && !q) ? `${all.length} 条指令与工具 · 均适用于 ${App.state.release}` : `筛选出 ${filtered.length} / ${all.length} 条`;
     if (!filtered.length) { listEl.innerHTML = `<div class="cl-empty">${icon('search', 22)}<strong>没有匹配的指令</strong><span>换一个关键词，或把分类切回“全部指令”。当前版本可能不包含该指令。</span></div>`; return; }
-    const groups = cat === 'all' ? MC.categories : MC.categories.filter(c => c.id === cat);
+    const cats = catsFor(pid);
+    const groups = cat === 'all' ? cats : cats.filter(c => c.id === cat);
     let html = '';
     groups.forEach(c => {
       const items = filtered.filter(d => d.cat === c.id); if (!items.length) return;
       if (cat === 'all') html += `<div class="cl-group"><span class="cl-gname">${esc(c.name)}</span><span class="cl-gcount">${items.length}</span></div>`;
       items.forEach(d => {
-        const isNew = (V.CMD_SINCE[d.id] === pid) || (d.since === pid) || (d.pseudo && d.since === pid);
+        const isNew = !isBed(pid) && ((V.CMD_SINCE[d.id] === pid) || (d.since === pid) || (d.pseudo && d.since === pid));
         const active = d.id === App.state.cmd;
         html += `<button type="button" role="option" aria-selected="${active}" class="cmd-item ${active ? 'active' : ''}" data-cmd="${d.id}"><span class="cmd-ic tone-${c.tone}">${icon(d.icon || c.icon, 17)}</span><span class="cmd-txt"><span class="cmd-name">${esc(d.name)}${isNew ? '<i class="tag-new">新</i>' : ''}${d.pseudo ? '<i class="tag-tool">工具</i>' : ''}${d.tree ? '<i class="tag-wiz">向导</i>' : ''}</span><span class="cmd-id">/${esc(d.id)}</span></span></button>`;
       });
@@ -474,7 +501,10 @@
   }
 
   function openCmd(cmdId, fromClick, silent) {
-    const pid = App.state.pid, rel = App.state.release; const def = MC.cmdMap[cmdId]; if (!def) return;
+    const pid = App.state.pid, rel = App.state.release; const def = cmdMapFor(pid)[cmdId]; if (!def) return;
+    document.querySelectorAll('#topnav a').forEach(a => a.classList.toggle('active', a.dataset.nav === (isBed(pid) ? 'bedrock' : 'gen')));
+    const brandSub = document.querySelector('.brand-text small'); if (brandSub) brandSub.textContent = isBed(pid) ? 'Bedrock Edition 指令生成器' : 'Java Edition 指令生成器';
+    const topVer = document.getElementById('top-version'); if (topVer) topVer.textContent = isBed(pid) ? '基岩 26.71' : '最新 26.4.1';
     if (!pseudoVisible(def, pid)) return;
     App.state.cmd = cmdId;
     if (fromClick) {
@@ -484,7 +514,7 @@
     }
     const c = catOf(def.cat);
     const since = sinceLabel(def);
-    const isNew = (V.CMD_SINCE[def.id] === pid) || (def.since === pid);
+    const isNew = !isBed(pid) && ((V.CMD_SINCE[def.id] === pid) || (def.since === pid));
     const head = $('#work-head');
     head.innerHTML = `<div class="wh-ic tone-${c.tone}">${icon(def.icon || c.icon, 24)}</div><div class="wh-txt"><div class="wh-title"><h2>${esc(def.name)}</h2><code class="wh-id">/${esc(def.id)}</code>${isNew ? '<span class="badge new">本版本新增</span>' : (since && since !== '1.0' ? `<span class="badge">自 ${esc(since)} 起</span>` : '')}${def.pseudo ? '<span class="badge">工具型表单</span>' : ''}${def.tree ? '<span class="badge">命令树向导</span>' : ''}</div><p class="wh-desc">${esc(def.desc || '')}</p>${def.usage ? `<div class="wh-usage"><span>语法</span><code>${esc(def.usage)}</code></div>` : ''}</div>`;
     const mcb = $('#mcb-cur'); if (mcb) mcb.textContent = '/' + def.id;
@@ -597,6 +627,7 @@
     const text = code.value.replace(/\s+$/, '');
     App._applyingEditor = true;
     let res;
+    if (isBed(App.state.pid)) { App._applyingEditor = false; App.editorDirty = false; setEditorNotice(MC.I18n && MC.I18n.lang === 'en' ? 'Bedrock commands are edited via the form above' : '基岩版请通过上方表单项调整参数（暂不支持指令反向同步）', 'warn'); if (code) code.value = App.lastCmd; return; }
     try { res = MC.Reverse.apply(text, { pid: App.state.pid, cmdId: App.state.cmd, prevCmd: App.lastCmd }); }
     catch (e) { res = { ok: false, reason: '解析失败：' + (e.message || e) }; }
     App._applyingEditor = false;
@@ -613,7 +644,7 @@
   }
 
   function rebuild() {
-    const pid = App.state.pid; const def = MC.cmdMap[App.state.cmd]; if (!def) return;
+    const pid = App.state.pid; const def = cmdMapFor(pid)[App.state.cmd]; if (!def) return;
     let out = '', incomplete = false;
     try { out = def.build ? (def.build(pid) || '') : ''; } catch (e) { console.error('build error', def.id, e); out = ''; }
     if (def.wizard) { try { incomplete = !MC.Wiz.isComplete(); } catch (e) { incomplete = true; } if (incomplete && out && out.indexOf(' ') < 0) incomplete = true; }
@@ -625,6 +656,7 @@
     $('#pv-chars').textContent = (App.editorDirty ? code.value : out) ? (App.editorDirty ? code.value : out).length + ' 字符' : '0 字符';
     const hint = $('#pv-hint');
     if (incomplete) hint.textContent = '向导尚未选完：继续在上方选择子指令或填写参数';
+    else if (isBed(pid)) hint.textContent = '可直接粘贴到基岩版聊天栏或命令方块；在服务端控制台使用时去掉开头 /';
     else if (def.pseudo) hint.textContent = '这是可直接粘贴到聊天栏或指令方块的片段';
     else hint.textContent = '可直接修改下方指令并同步到上方表单；已按 ' + App.state.release + ' 的语法生成';
     const btn = $('#btn-copy'); btn.disabled = (!out && !App.editorDirty) || incomplete;
@@ -797,13 +829,15 @@
   // ══════════════════════════════════════════════════════════════════════
   function showLanding() {
     document.body.dataset.profile = '';
+    const brandSub2 = document.querySelector('.brand-text small'); if (brandSub2) brandSub2.textContent = 'Java Edition 指令生成器';
+    const topVer = document.getElementById('top-version'); if (topVer) topVer.textContent = '最新 26.4.1';
     view().innerHTML = landingHtml();
     bindLanding();
     const nav = $$('#topnav a'); nav.forEach(a => a.classList.toggle('active', a.dataset.nav === 'home'));
     if (App.pendingScroll) { const t = document.getElementById(App.pendingScroll); App.pendingScroll = null; if (t) setTimeout(() => t.scrollIntoView({ behavior: 'smooth', block: 'start' }), 40); }
     updateNavGen();
   }
-  function updateNavGen() { const g = $('#topnav a[data-nav="gen"]'); if (g) g.setAttribute('href', '#/v/' + (App.state.pid === 'legacy-1.0' ? LATEST_PROFILE.id : App.state.pid)); }
+  function updateNavGen() { const g = $('#topnav a[data-nav="gen"]'); if (g) g.setAttribute('href', '#/v/' + (App.state.pid === 'legacy-1.0' || isBed(App.state.pid) ? LATEST_PROFILE.id : App.state.pid)); }
   function route() {
     const raw = (location.hash || '').replace(/^#\/?/, '');
     if (!raw) { showLanding(); return; }
@@ -813,7 +847,7 @@
       if (!p) { showLanding(); return; }
       const rel = parts[2] && p.releases.indexOf(parts[2]) >= 0 ? parts[2] : (App.lastRelease[p.id] || p.releases[0]);
       showModifier(p.id, rel, parts[3] || null);
-      $$('#topnav a').forEach(a => a.classList.toggle('active', a.dataset.nav === 'gen'));
+      $$('#topnav a').forEach(a => a.classList.toggle('active', a.dataset.nav === (isBed(p.id) ? 'bedrock' : 'gen')));
       return;
     }
     showLanding();

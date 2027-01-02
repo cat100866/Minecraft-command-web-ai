@@ -1,11 +1,11 @@
-# MC Command Studio · Minecraft Java Edition Command Generator (1.0 → 26.4.1)
+# MC Command Studio · Minecraft Java & Bedrock Edition Command Generator
 
 This repository is fully AI-managed.
 
 本 README 在下方提供完整中文版（[Chinese version](#chinese-version)）。
 
-A purely static Minecraft Java Edition command generator website: **pick a version → pick a command → fill in values → copy the command**.
-It covers 37 version profiles, 105 releases and 107 command & tool entries. Every picker ships with the version-filtered registry and supports search by English name, Chinese name or ID alongside a swipe-friendly list. Optionally connect an OpenAI-compatible AI assistant to generate commands from plain language, and optionally run a local server to validate syntax against the real vanilla server.
+A purely static Minecraft Java & Bedrock Edition command generator website: **pick a version → pick a command → fill in values → copy the command**.
+Java Edition covers 37 version profiles, 105 releases and 107 command & tool entries (1.0 → 26.4.1); Bedrock Edition targets the latest release only (client **26.71**, verified against dedicated server **BDS 1.26.71.1**) with **90 commands** and no historical version splitting. Every picker ships with the version-filtered registry and supports search by English name, Chinese name or ID alongside a swipe-friendly list. Optionally connect an OpenAI-compatible AI assistant to generate commands from plain language, and optionally run a local server to validate syntax against the real vanilla server.
 
 **Languages**: the `EN / 中文` button in the top bar switches the interface language (saved in `localStorage` under `mcgen.lang.v1`). In English mode the registry pickers show English names first with Chinese subtitles, and the AI assistant answers in English.
 
@@ -54,7 +54,12 @@ js/
   item-nbt.js           Item-specific component / NBT field registry (11 categories, per-version availability, bilingual notes) from Minecraft Wiki
   item-fields.js        Item-specific field panel: food, consumable, bundle/container contents (one level), crossbow projectiles, stack size …
   reverse.js            Two-way command parser: maps edits in the generated command back to form fields
-  app.js                Routing, home, generator (editable two-way command output), AI chat, settings modal, validation
+  bedrock-data.js       Bedrock 26.71 data & syntax templates: 90 commands, 293 template variants, 1,707 items, 1,355 blocks,
+                        103 entities, 37 effects, 40 enchantments, 70 biomes, 61 structures, 22 selector arguments
+  bedrock-forms.js      Bedrock shared form engine, picker bindings and dedicated /give and /gamerule forms
+  bedrock-forms-b.js    Bedrock template-driven forms, modern /execute clause-chain builder and remaining commands
+  bedrock-i18n.js       Bedrock English dictionary (845 entries merged into MC.i18nEn)
+  app.js                Routing, home, Java & Bedrock generators (Java has two-way command editing; Bedrock edits via forms), AI chat, settings modal, validation
 server/
   validator.py          Optional: local syntax validator (Python stdlib, drives a real 26.4.1 server)
   local_hub.py          Optional: all-in-one local gateway (hosts the site, reverse-proxies /ai, proxies /validate)
@@ -263,7 +268,28 @@ All 37 profiles (covering every release from 1.0 to 26.4.1) have now been exerci
 
 ---
 
+## Bedrock Edition (latest release 26.71)
+
+- Entry point: the top-bar **基岩版指令 / Bedrock Commands** link or the Bedrock banner on the home page opens `#/v/bedrock-latest/1.26.71.1`. Bedrock is intentionally **not** part of `MC.versions.profiles` and never mixes with Java's 37 profiles / 105 releases.
+- Baseline: client **26.71**, backed by official dedicated server **BDS 1.26.71.1**. Syntax, enums and optional arguments come from the real server parser and live console probes rather than `/help` text alone.
+- Coverage: **90 commands** with **293 syntax template variants** plus three dedicated builders:
+  - `/give`: searchable Bedrock item picker (1,707 items) returning bare IDs (e.g. `copper_horse_armor`, no `minecraft:` prefix), count, data/aux value (auto-filled `0` when components are used), and item component JSON (e.g. `{"minecraft:keep_on_death":{}}`).
+  - `/gamerule`: camelCase Bedrock rule names (e.g. `keepInventory`, `spawnRadius`) with boolean / integer / `playerwaypoints` modes and a query-all variant.
+  - `/execute`: modern clause-chain builder (`as / at / positioned / positioned as / rotated / facing / in / align / anchored / if / unless / on` and `run`), supporting add/remove/reorder clauses and presets. Legacy Java-style `/execute @p ~ ~ ~` is not generated.
+- Bedrock syntax notes baked into the forms:
+  - `fog` uses `push` / `pop` / `remove` (with biome/entity targeting modes); `packstack` uses `client verbose` etc.; `serveridentity` uses `status`.
+  - `loot` paths omit the `loot_tables/` prefix (e.g. `chests/simple_dungeon`).
+  - `transfer` accepts player name or UUID; `tellraw` / `titleraw` emit compact raw JSON text; strings containing spaces are double-quoted automatically (slashes are not quoted).
+  - `teleport` / `tp` destination supports coordinates or target selectors; pickers for blocks, entities, effects, enchantments, biomes and structures insert bare IDs (biomes keep `minecraft:`).
+  - Generated chat commands include a leading `/`. When entering them in the **BDS server console**, omit the leading `/` (BDS console rejects `/` with `Unknown command: /`).
+- Two-way command-box editing is disabled for Bedrock commands (edit through the form above); all Bedrock UI copy is bilingual via `js/bedrock-i18n.js`.
+- Verification: all 90 commands, every template variant and language switching were exercised in a real browser (Playwright) with zero console/page errors, and representative generated commands (random item `/give` with all optional options plus `setblock`, `fill`, `execute`, `gamerule`, `summon`, `effect`, `enchant`, `teleport`, `locate`, `fog`, `packstack`, `tellraw`, etc.) were verified on a live **BDS 1.26.71.1** server.
+
+---
+
 ## Changelog
+
+- **2027-01-02 — Added Minecraft Bedrock Edition command generator (latest release 26.71, verified on BDS 1.26.71.1).** Added a dedicated Bedrock mode (`#/v/bedrock-latest/1.26.71.1`) alongside Java Edition without changing Java's 37 profiles / 105 releases: 90 commands with 293 server-probed syntax template variants plus dedicated builders for `/give` (1,707-item picker, bare IDs, auto `data=0` with components), `/gamerule` (camelCase names, boolean/integer/`playerwaypoints` modes) and modern `/execute` clause chains (no legacy `/execute @p ~ ~ ~`); Bedrock registries for blocks (1,355), entities (103), effects (37), enchantments (40), biomes (70), structures (61) and 22 target-selector arguments; full Chinese/English UI support via `js/bedrock-i18n.js` (845 entries). Verified with browser end-to-end tests across all 90 commands and template variants (0 console/page errors) and representative generated commands (including a random-item `/give` with all optional options selected) executed on an official BDS 1.26.71.1 server.
 
 - **2026-12-30 — 复核外部第二轮检查报告（10 项修正）并完成改后复查。** 按真实官方服务端结果逐项修正：① 1.21.5+ 文本组件 `hover_event` 的 `show_text` 载荷键名由 `text` 改为 `value`（1.21.5 与 26.4.1 实测 `text` 报错、`value` 通过，修复成书等悬停提示失效）；② `/place feature` 与 1.18.2 `/placefeature` 默认地物由不存在的 `minecraft:trees_oak` 改为实测可放置的 `minecraft:oak`；③ `/place jigsaw` 修复参数错位，新增目标池名（`<target>` 资源位置）字段，按 `<pool> <target> <max_depth> <pos>` 输出；④ `/place template` 旋转与镜像下拉控件接入输出（`none / clockwise_90 / clockwise_180 / counterclockwise_90` 与 `none / left_right / front_back`），`/place` 表单按类型联动显隐相关字段；⑤ `/item modify` 修饰器按版本分支：26.3+ 用 `{type:"minecraft:set_count",count:5}`，1.20.5–26.2 保持 `{function:...}`（实测 26.2 及以下只认 `function`），1.20.4 及更早不支持内联 SNBT、默认改用资源位置 ID（`minecraft:example`），非 `{` 输入不再被强行包花括号；⑥ `/tick sprint` 步进量留空自动补 `1t`（裸 `sprint` 非可执行终点）；⑦ `/data` 切换 `dtype` / `srcKind` 自动刷新目标默认值并在 build 兜底错配（block → `~ ~ ~`、entity → `@s`、storage → `test:data`）；⑧ 验证器 CORS 在保留同源与管理指令黑名单的同时，放行本机回环任意端口来源（`127.0.0.1` / `localhost` / `[::1]`），并让 `ALLOW_ORIGIN=*` 真正表示通配，且就绪后先跑标记热身指令以避开冷启动初次存档窗口（复查实测发现），同步修正文档；⑨ 前端路由 `#/v/<未知>` 不再回落到 26.4 档案，直接回首页；⑩ 首页终端演示 `/give` 指令补齐空格、逗号并改用 1.21.5+ 结构化 SNBT `custom_name`，README 入口数由 108 更正为实测的 107（59 专属表单 + 5 工具表单 + 43 向导）。全部修复均通过浏览器交互断言与官方服务端实测复查。
   Verified and fixed 10 items from a second external report against real vanilla servers: 1.21.5+ hover_event show_text now uses `value` instead of `text`; default feature ID for `/place feature` and 1.18.2 `/placefeature` is `minecraft:oak` (not `trees_oak`); `/place jigsaw` argument order fixed with a `<target>` pool-name field; template rotation/mirror controls wired and `/place` fields toggled per type; `/item modify` branches by version (`type` on 26.3+, `function` on 1.20.5–26.2, resource-location ID on <=1.20.4 where inline SNBT is unsupported); `/tick sprint` defaults empty time to `1t`; `/data` dtype/srcKind switching syncs and validates targets; validator CORS allows loopback origins on any port and honors explicit `ALLOW_ORIGIN=*` while keeping the admin-command blocklist; unknown `#/v/<id>` routes return to landing instead of falling back to 26.4; hero mock command uses valid 26.4.1 SNBT with proper spacing; README entry count corrected from 108 to 107.
@@ -286,12 +312,12 @@ All 37 profiles (covering every release from 1.0 to 26.4.1) have now been exerci
 ---
 <a id="chinese-version"></a>
 
-# MC 指令工坊 · Minecraft Java 版指令生成器（1.0 → 26.4.1）
+# MC 指令工坊 · Minecraft Java 与基岩版指令生成器
 
 此仓库完全由 AI 托管
 
-一个纯静态的 Minecraft Java 版指令生成网站：**先选版本 → 再选指令 → 只填数值 → 复制指令**。
-包含 37 个版本档案、105 个正式版、107 个指令与工具入口，所有选择器均按当前版本过滤注册表，支持中文名 / 英文名 / 英文 ID 搜索与滑动选择；可选接入 AI 对话生成指令，也可选启动本地服务端做真实语法验证。
+一个纯静态的 Minecraft Java 与基岩版指令生成网站：**先选版本 → 再选指令 → 只填数值 → 复制指令**。
+Java 版包含 37 个版本档案、105 个正式版、107 个指令与工具入口（1.0 → 26.4.1）；基岩版统一以最新正式版为准（客户端 **26.71**，经官方专用服务端 **BDS 1.26.71.1** 实测），提供 **90 条指令**，不区分历史版本。Java 版所有选择器均按当前版本过滤注册表，支持中文名 / 英文名 / 英文 ID 搜索与滑动选择；可选接入 AI 对话生成指令，也可选启动本地服务端做真实语法验证。
 
 **语言**：站内顶栏的 `EN / 中文` 按钮可一键切换界面语言（选择保存在浏览器 `localStorage` 的 `mcgen.lang.v1`）；英文模式下注册表选择器以英文名为主、中文名为副，AI 助手也会用英文回答。
 
@@ -339,7 +365,12 @@ js/
   item-nbt.js           物品专属组件 / NBT 字段注册表（11 个分类、按版本可用、中英双语说明），来源 Minecraft Wiki
   item-fields.js        物品专属字段面板：食物恢复值、食用时间与动画、容器/收纳袋内容（一层）、弩装填、堆叠上限等
   reverse.js            双向指令解析器：把生成指令栏的修改反向映射到表单字段
-  app.js                路由、首页、生成器（可编辑双向指令栏）、AI 对话、设置弹窗、服务端验证
+  bedrock-data.js       基岩版 26.71 数据与语法模板：90 条命令、293 个模板变体，物品 1707、方块 1355、实体 103、
+                        效果 37、附魔 40、群系 70、结构 61，以及 22 个目标选择器参数
+  bedrock-forms.js      基岩版通用表单引擎、选择器绑定与专用 /give、/gamerule 表单
+  bedrock-forms-b.js    基岩版模板驱动表单、现代 /execute 子句链构建器与其余命令表单
+  bedrock-i18n.js       基岩版英文词典（845 个词条，合并进 MC.i18nEn）
+  app.js                路由、首页、Java 与基岩版生成器（双向指令编辑仅 Java 版开启，基岩版通过表单修改）、AI 对话、设置弹窗、服务端验证
 server/
   validator.py          可选：本地服务端语法验证器（Python 标准库，驱动真实 26.4.1 服务端）
   local_hub.py          可选：本地一体化网关（同源托管站点 + /ai 反向代理本地 AI + /validate 代理，解决 CORS）
@@ -548,7 +579,28 @@ cpolar http 8790
 
 ---
 
+## 基岩版指令生成器（最新正式版 26.71）
+
+- 入口：顶栏「基岩版指令」或首页基岩版横幅进入 `#/v/bedrock-latest/1.26.71.1`。基岩版**不纳入** `MC.versions.profiles`，与 Java 版的 37 个档案 / 105 个正式版完全隔离。
+- 版本基准：客户端最新正式版 **26.71**，以官方专用服务端 **BDS 1.26.71.1** 实测为准；语法、枚举与可选参数来自真实服务端解析器与控制台探测，而非只看 `/help` 文本。
+- 指令规模：**90 条命令、293 个语法模板变体**，另有 3 个专用表单：
+  - `/give`：可搜索的基岩版物品选择器（1,707 种物品），输出**裸 ID**（如 `copper_horse_armor`，不带 `minecraft:` 前缀），支持数量、数据值（使用组件时自动补 `0`）与物品组件 JSON（如 `{"minecraft:keep_on_death":{}}`）。
+  - `/gamerule`：基岩版 camelCase 规则名（如 `keepInventory`、`spawnRadius`），支持布尔、整数、`playerwaypoints` 模式与查询全部规则。
+  - `/execute`：现代子句链构建器（支持 `as / at / positioned / positioned as / rotated / facing / in / align / anchored / if / unless / on` 与 `run`），可增删子句、套用预设；不再生成 Java 旧式 `/execute @p ~ ~ ~`。
+- 表单已内置的基岩版语法细节：
+  - `fog` 使用 `push` / `pop` / `remove`；`packstack` 支持 `client verbose` 等；`serveridentity` 使用 `status`。
+  - `loot` 战利品表路径不带 `loot_tables/` 前缀（如 `chests/simple_dungeon`）。
+  - `transfer` 支持玩家名或 UUID；`tellraw` / `titleraw` 输出紧凑 JSON 原文；含空格的字符串自动加双引号（路径中的 `/` 不加引号）。
+  - `teleport` / `tp` 目标支持坐标或选择器；方块、实体、效果、附魔、结构选择器写入裸 ID（群系保留 `minecraft:` 前缀）。
+  - 生成的聊天框指令带开头 `/`；若粘贴到 **BDS 服务端控制台**，请去掉开头的 `/`（BDS 控制台会把 `/` 判为未知命令）。
+- 基岩版关闭「生成指令栏双向编辑」（请通过上方表单修改）；全部基岩版界面文案支持中英切换（`js/bedrock-i18n.js`）。
+- 验证情况：已在真实浏览器（Playwright）遍历全部 90 条命令、293 个模板变体与中英切换，无控制台或页面报错；抽取网页实际生成的代表指令（随机物品且勾选全部可选参数的 `/give`，以及 `setblock`、`fill`、`execute`、`gamerule`、`summon`、`effect`、`enchant`、`teleport`、`locate`、`fog`、`packstack`、`tellraw` 等）在 **BDS 1.26.71.1** 上逐条实测通过。
+
+---
+
 ## Changelog
+
+- **2027-01-02 — Added Minecraft Bedrock Edition command generator (latest release 26.71, verified on BDS 1.26.71.1).** Added a dedicated Bedrock mode (`#/v/bedrock-latest/1.26.71.1`) alongside Java Edition without changing Java's 37 profiles / 105 releases: 90 commands with 293 server-probed syntax template variants plus dedicated builders for `/give` (1,707-item picker, bare IDs, auto `data=0` with components), `/gamerule` (camelCase names, boolean/integer/`playerwaypoints` modes) and modern `/execute` clause chains (no legacy `/execute @p ~ ~ ~`); Bedrock registries for blocks (1,355), entities (103), effects (37), enchantments (40), biomes (70), structures (61) and 22 target-selector arguments; full Chinese/English UI support via `js/bedrock-i18n.js` (845 entries). Verified with browser end-to-end tests across all 90 commands and template variants (0 console/page errors) and representative generated commands (including a random-item `/give` with all optional options selected) executed on an official BDS 1.26.71.1 server.
 
 - **2026-12-30 — 复核外部第二轮检查报告（10 项修正）并完成改后复查。** 按真实官方服务端结果逐项修正：① 1.21.5+ 文本组件 `hover_event` 的 `show_text` 载荷键名由 `text` 改为 `value`（1.21.5 与 26.4.1 实测 `text` 报错、`value` 通过，修复成书等悬停提示失效）；② `/place feature` 与 1.18.2 `/placefeature` 默认地物由不存在的 `minecraft:trees_oak` 改为实测可放置的 `minecraft:oak`；③ `/place jigsaw` 修复参数错位，新增目标池名（`<target>` 资源位置）字段，按 `<pool> <target> <max_depth> <pos>` 输出；④ `/place template` 旋转与镜像下拉控件接入输出（`none / clockwise_90 / clockwise_180 / counterclockwise_90` 与 `none / left_right / front_back`），`/place` 表单按类型联动显隐相关字段；⑤ `/item modify` 修饰器按版本分支：26.3+ 用 `{type:"minecraft:set_count",count:5}`，1.20.5–26.2 保持 `{function:...}`（实测 26.2 及以下只认 `function`），1.20.4 及更早不支持内联 SNBT、默认改用资源位置 ID（`minecraft:example`），非 `{` 输入不再被强行包花括号；⑥ `/tick sprint` 步进量留空自动补 `1t`（裸 `sprint` 非可执行终点）；⑦ `/data` 切换 `dtype` / `srcKind` 自动刷新目标默认值并在 build 兜底错配（block → `~ ~ ~`、entity → `@s`、storage → `test:data`）；⑧ 验证器 CORS 在保留同源与管理指令黑名单的同时，放行本机回环任意端口来源（`127.0.0.1` / `localhost` / `[::1]`），并让 `ALLOW_ORIGIN=*` 真正表示通配，且就绪后先跑标记热身指令以避开冷启动初次存档窗口（复查实测发现），同步修正文档；⑨ 前端路由 `#/v/<未知>` 不再回落到 26.4 档案，直接回首页；⑩ 首页终端演示 `/give` 指令补齐空格、逗号并改用 1.21.5+ 结构化 SNBT `custom_name`，README 入口数由 108 更正为实测的 107（59 专属表单 + 5 工具表单 + 43 向导）。全部修复均通过浏览器交互断言与官方服务端实测复查。
 

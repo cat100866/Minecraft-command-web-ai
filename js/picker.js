@@ -4,6 +4,9 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const KIND_TITLE = { item: '物品', legacy_item: '编号物品', block: '方块', entity: '实体', effect: '状态效果', enchant: '附魔', attribute: '属性', potion: '药水', particle: '粒子', biome: '群系', damage: '伤害类型', structure: '结构', sound: '音效', dialog: '对话框', slot: '槽位' };
   const KIND_ICON = { item: 'sword', legacy_item: 'box', block: 'block', entity: 'creeper', effect: 'spark', enchant: 'book', attribute: 'heart', potion: 'flask', particle: 'spark', biome: 'globe', damage: 'zap', structure: 'frame', sound: 'megaphone', dialog: 'chat', slot: 'package' };
+  const kmOf = k => (MC.kindMeta && MC.kindMeta[k]) || null;
+  const kindTitle = k => { const m = kmOf(k); return m ? m.title : (KIND_TITLE[k] || '选项'); };
+  const kindIcon = k => { const m = kmOf(k); return m ? m.icon : (KIND_ICON[k] || 'box'); };
 
   let ov, modal, listEl, searchEl, titleEl, metaEl, footEl, sentinel, emptyEl, clearBtn;
   const S = { kind: '', rows: [], filtered: [], rendered: 0, sel: -1, onPick: null, optional: false, io: null, returnFocus: null };
@@ -21,7 +24,9 @@
   }
   function metaText() {
     const ctx = MC.PickerContext[S.kind] || '';
-    return `共 ${S.rows.length.toLocaleString()} 个可选${KIND_TITLE[S.kind] || '选项'}${verTag()}${ctx ? ' · ' + ctx : ''}`;
+    const km = kmOf(S.kind);
+    const short = km && km.short ? km.short : kindTitle(S.kind);
+    return `共 ${S.rows.length.toLocaleString()} 个可选${short}${verTag()}${ctx ? ' · ' + ctx : ''}`;
   }
 
   function build() {
@@ -55,8 +60,9 @@
     const baseRows = MC.pickerRows(kind) || [];
     S.rows = filter ? baseRows.filter(filter) : baseRows;
     S.returnFocus = document.activeElement;
-    titleEl.textContent = (opts.title || ('选择' + (KIND_TITLE[kind] || '选项')));
-    ov.querySelector('#picker-icon').innerHTML = MC.icon(KIND_ICON[kind] || 'box', 18);
+    const km = kmOf(kind);
+    titleEl.textContent = (opts.title || (km ? km.title : ('选择' + kindTitle(kind))));
+    ov.querySelector('#picker-icon').innerHTML = MC.icon(kindIcon(kind), 18);
     metaEl.textContent = metaText();
     const cur = MC.normId(opts.value || '');
     searchEl.value = '';
@@ -82,7 +88,7 @@
   function finish(raw) {
     const cb = S.onPick; close(); if (cb) cb(raw);
   }
-  function choose(row) { if (!row) return; finish(S.kind === 'legacy_item' ? String(row[0]) : 'minecraft:' + row[0]); }
+  function choose(row) { if (!row) return; const km = kmOf(S.kind); if (km) return finish(km.value ? km.value(row[0]) : ('minecraft:' + row[0])); finish(S.kind === 'legacy_item' ? String(row[0]) : 'minecraft:' + row[0]); }
 
   function applyFilter(currentRaw) {
     const q = searchEl.value.trim().toLowerCase();
@@ -120,7 +126,8 @@
     renderMore();
     // 定位到当前值
     if (!q && cur) {
-      const idx = S.filtered.findIndex(r => String(r[0]) === cur);
+      const curBare = cur.replace(/^minecraft:/, '');
+      const idx = S.filtered.findIndex(r => String(r[0]) === cur || (kmOf(S.kind) && String(r[0]) === curBare));
       if (idx >= 0) {
         while (S.rendered <= idx + 20 && S.rendered < S.filtered.length) renderMore(true);
         const el = listEl.querySelector(`.picker-row[data-i="${idx}"]`);
@@ -134,10 +141,23 @@
   }
   function renderMore(silent) {
     if (S.rendered >= S.filtered.length) return;
+    const km = kmOf(S.kind);
     const end = Math.min(S.filtered.length, S.rendered + CHUNK);
     const html = [];
     for (let i = S.rendered; i < end; i++) {
       const r = S.filtered[i], raw = String(r[0]);
+      if (km) {
+        const enMode = !!(MC.I18n && MC.I18n.lang === 'en');
+        const zhName = r[1] || r[2] || raw, enName = r[2] || r[1] || raw;
+        const mainName = enMode ? (enName || zhName) : (zhName || enName);
+        const subName = enMode ? ((zhName && zhName !== enName) ? zhName + ' · ' : '') : ((enName && enName !== zhName) ? enName + ' · ' : '');
+        const pref = km.labelPrefix !== undefined ? km.labelPrefix : 'minecraft:';
+        const labelId = raw.indexOf(':') >= 0 ? raw : pref + raw;
+        const tk = km.tile || 'item';
+        html.push(`<button type="button" class="picker-row" role="option" data-i="${i}"><span class="tile tile-${tk}">${MC.tileHtml(tk, raw)}</span>` +
+          `<span class="pr-main"><span class="pr-zh">${esc(mainName)}</span><span class="pr-en">${esc(subName)}${esc(labelId)}</span></span></button>`);
+        continue;
+      }
       if (S.kind === 'legacy_item') {
         const enMode = !!(MC.I18n && MC.I18n.lang === 'en');
         const zh = enMode ? (r[2] || r[1] || raw) : (r[1] || r[2] || raw);
@@ -203,7 +223,8 @@
     if (iconEl) {
       const tileKind = kind === 'legacy_item' ? 'item' : kind;
       const tileRaw = kind === 'legacy_item' ? ((MC.LEGACY_ID_TO_NAME || {})[MC.normId(raw)] || MC.normId(raw)) : MC.normId(raw);
-      iconEl.innerHTML = d.empty ? MC.icon(KIND_ICON[kind] || 'box', 18) : MC.tileHtml(tileKind, tileRaw);
+      const km = kmOf(kind);
+      iconEl.innerHTML = d.empty ? MC.icon(km ? km.icon : (KIND_ICON[kind] || 'box'), 18) : MC.tileHtml(km ? km.tile : tileKind, MC.normId(raw));
     }
     const zhEl = field.querySelector('[data-picker-zh]'); if (zhEl) zhEl.textContent = d.zh;
     const idEl = field.querySelector('[data-picker-id]'); if (idEl) idEl.textContent = d.id;

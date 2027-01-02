@@ -19,17 +19,19 @@
   Object.keys(EN).forEach(k => { EN_NORM[k.replace(/\s+/g, ' ').trim()] = EN[k]; });
 
   const TITLE_META = {
-    title: 'MC Command Studio · Minecraft Java Edition Command Generator (1.0 – 26.4.1)',
-    desc: 'Minecraft Java Edition command generator: covers all 105 releases from 1.0 to 26.4.1 in 37 version groups, with every vanilla command, a bilingual searchable slide picker, pixel icons, and copy-ready commands built from simple values.'
+    title: 'MC Command Studio · Minecraft Java & Bedrock Edition Command Generator',
+    desc: 'Minecraft Java & Bedrock Edition command generator: Java covers all 105 releases from 1.0 to 26.4.1 in 37 version groups, plus Bedrock latest release 26.71 with server-verified syntax, bilingual pickers, and pixel icons.'
   };
 
   const KIND = {
     '物品': 'items', '方块': 'blocks', '实体': 'entities', '状态效果': 'status effects', '附魔': 'enchantments', '属性': 'attributes',
     '药水': 'potions', '粒子': 'particles', '群系': 'biomes', '伤害类型': 'damage types', '结构': 'structures',
-    '音效': 'sounds', '对话框': 'dialogs', '槽位': 'slots', '选项': 'options'
+    '音效': 'sounds', '对话框': 'dialogs', '槽位': 'slots', '选项': 'options',
+    '物品（基岩版）': 'Bedrock items', '方块（基岩版）': 'Bedrock blocks', '实体（基岩版）': 'Bedrock entities',
+    '效果（基岩版）': 'Bedrock effects', '附魔（基岩版）': 'Bedrock enchantments', '群系（基岩版）': 'Bedrock biomes', '结构（基岩版）': 'Bedrock structures'
   };
   const COUNT_KIND = {
-    '方块': 'blocks', '实体': 'entities', '效果': 'status effects', '附魔': 'enchantments', '属性': 'attributes',
+    '物品': 'items', '方块': 'blocks', '实体': 'entities', '效果': 'status effects', '附魔': 'enchantments', '属性': 'attributes',
     '粒子': 'particles', '群系': 'biomes', '伤害类型': 'damage types', '结构': 'structures', '音效': 'sounds'
   };
   const SEL = {
@@ -86,6 +88,7 @@
       return `${n} ${en}`;
     }],
     [/^([\d,]+) 种(.+)$/, (m, n, k) => `${n} ${COUNT_KIND[k] || k}`],
+    [/^([\d,]+) 种物品$/, '$1 items'],
     [/^([\d,]+) 个 Java 正式版，一个都不少$/, '$1 Java releases — not a single one missing'],
     [/^但物品 · ([\d,]+) 方块 · ([\d,]+) 实体$/, 'Items · $1 blocks · $2 entities'],
     [/^物品 · ([\d,]+) 方块 · ([\d,]+) 实体$/, 'Items · $1 blocks · $2 entities'],
